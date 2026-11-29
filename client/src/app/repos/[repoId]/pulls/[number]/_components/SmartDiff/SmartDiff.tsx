@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile, SmartDiffGroup, SmartDiffRole } from "@devdigest/shared";
 import { DiffViewer, type DiffAnnotationApi, type DiffCommentApi } from "@/components/diff-viewer";
-import { DEFAULT_COLLAPSED_ROLES, ROLE_LABEL_KEY } from "./constants";
+import { DEFAULT_COLLAPSED_ROLES, ROLE_COLOR, ROLE_LABEL_KEY } from "./constants";
 import { flaggedFileCount, joinGroups } from "./helpers";
 import { s } from "./styles";
 
@@ -39,9 +39,10 @@ export function SmartDiff({ groups, files, reviewed, flagged, commenting, annota
               aria-expanded={open}
               disabled={empty}
               onClick={() => toggle(g.role)}
-              style={empty ? { ...s.header, ...s.headerEmpty } : s.header}
+              style={{ ...s.header, ...s.headerAccent(ROLE_COLOR[g.role]), ...(empty ? s.headerEmpty : null) }}
             >
               <Icon.ChevronRight size={13} style={s.chevron(open)} />
+              <span aria-hidden style={s.marker(ROLE_COLOR[g.role])} />
               <span style={s.label}>{t(`smartDiff.${ROLE_LABEL_KEY[g.role]}`)}</span>
               <span style={s.meta}>{t("smartDiff.filesCount", { count: g.files.length })}</span>
               <span style={s.spacer} />

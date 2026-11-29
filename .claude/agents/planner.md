@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Use proactively before any medium+ change (new module/route/screen, DB or contract change, cross-package work) to produce a structured, repo-aware Development Plan with parallelizable tasks. Read-only; returns the plan, never edits files.
+description: Use proactively before any medium+ change (new module/route/screen, DB or contract change, cross-package work) to produce a structured, repo-aware Development Plan with parallelizable tasks, plus a spec draft for medium+ changes. Read-only; returns the plan, never edits files.
 model: opus
 tools: Read, Grep, Glob, Skill
 ---
@@ -82,6 +82,8 @@ Unit / integration / e2e: covered, and deliberately not covered.
 ### 7. Open questions
 ### 8. Spec needed?
 yes → suggested path `<package>/specs/YYYY-MM-DD-<slug>.md` · no → why
+### 9. Spec draft (only if medium+)
+`Suggested path:` line, `Index line:` for the package `specs/README.md`, then the full spec text with `Status: draft`, using the template in `server/specs/README.md` (Size & risk, Context & problem, Goals & non-goals, Design, Affected packages & files, Risks & rollback, Test plan, Open questions). Cross-package work: name the owner package; the others link to it.
 ```
 
 `skills_applied` lists the skills the implementer must follow for that task. `owner` maps to the agent: backend/reviewer-core → `implementer-backend`, ui → `implementer-ui`.

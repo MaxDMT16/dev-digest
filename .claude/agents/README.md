@@ -5,19 +5,29 @@ Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines 
 ## Flow
 
 ```
-planner → user approves → save spec (medium+) → implementers per wave → /pr-self-review → /engineering-insights
+brainstorm → planner → implementer → (architecture-reviewer ∥ test-writer) → plan-verifier
 ```
 
-`researcher` is independent and can be used at any point to look something up.
+"implementer" is the pair `implementer-backend` / `implementer-ui`. After the chain: user approves the plan and the spec is saved before implementation (medium+), then `/pr-self-review` → `/engineering-insights`.
+
+`researcher`, `security-reviewer` and `doc-writer` sit outside the chain and are invoked on demand.
+
+Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash) and `doc-writer` (Edit, Write) can change files. Path limits for `test-writer` and `doc-writer` are prompt-level, not enforced by a hook. Reviewers and `plan-verifier` have no Bash: the main session passes the diff in the prompt.
 
 ## Summary
 
 | Agent | Model | Tools | Read-only | Use when |
 |-------|-------|-------|-----------|----------|
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
-| [`planner`](planner.md) | opus | Read, Grep, Glob, Skill | yes | Before any medium+ change; you need a task breakdown with parallel waves |
+| [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
+| [`planner`](planner.md) | opus | Read, Grep, Glob, Skill | yes | Before any medium+ change; you need a task breakdown with parallel waves and a spec draft |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/` and/or `reviewer-core/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
+| [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash | no | Tests for finished behavior, in test paths only |
+| [`architecture-reviewer`](architecture-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
+| [`security-reviewer`](security-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Exploitable issues with severity, on a diff or area |
+| [`plan-verifier`](plan-verifier.md) | opus | Read, Grep, Glob | yes | Finished change vs requirements and the approved plan/spec |
+| [`doc-writer`](doc-writer.md) | sonnet | Read, Grep, Glob, Edit, Write | no | Update or add docs under `docs/` folders |
 
 ---
 

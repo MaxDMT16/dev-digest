@@ -35,6 +35,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 - CI is path-filtered per package (`.github/workflows/*.yml`); when adding a cross-package import, update the `paths:` filters.
 - Medium+ size/risk changes need a spec first (rule in each `<package>/CLAUDE.md`). For a cross-package change, write one spec in the package that owns the contract/behaviour; the others link to it.
 - Conventional Commits (`feat(reviews): …`, `fix(dev): …`).
+- **Never open a PR in the main repo** (`ai-agentic-engineering-neo/dev-digest`, remote `upstream`). Work only through the fork `MaxDMT16/dev-digest` (remote `origin`): push there and always pass `--repo MaxDMT16/dev-digest` to `gh pr create` (plain `gh pr create` targets the parent repo).
 
 ## Do not touch
 

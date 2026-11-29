@@ -58,3 +58,25 @@ describe("FindingCard (smoke, both themes)", () => {
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
 });
+
+describe("FindingCard compact", () => {
+  it("collapsed is one line without the file:line meta row", () => {
+    renderWithIntl(<FindingCard f={FINDING} compact onAction={() => {}} />);
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+    expect(screen.getByText("security")).toBeInTheDocument();
+    expect(screen.queryByText("src/config.ts:11")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /accept/i })).not.toBeInTheDocument();
+  });
+
+  it("expands to rationale, suggestion and working Accept/Dismiss", () => {
+    const onAction = vi.fn();
+    renderWithIntl(<FindingCard f={FINDING} compact onAction={onAction} />);
+    fireEvent.click(screen.getByText("Hardcoded Stripe secret key"));
+    expect(screen.getByText(/committed in source/)).toBeInTheDocument();
+    expect(screen.getByText(/environment variable/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /accept/i }));
+    expect(onAction).toHaveBeenCalledWith("accept");
+    fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+    expect(onAction).toHaveBeenCalledWith("dismiss");
+  });
+});

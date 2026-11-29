@@ -134,8 +134,31 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     await db.insert(t.prFiles).values([
       { prId: pr!.id, path: 'src/middleware/ratelimit.ts', additions: 84, deletions: 0 },
       { prId: pr!.id, path: 'src/api/public/webhooks.ts', additions: 31, deletions: 6 },
-      { prId: pr!.id, path: 'src/config.ts', additions: 4, deletions: 0 },
+      {
+        prId: pr!.id,
+        path: 'src/config.ts',
+        additions: 4,
+        deletions: 0,
+        // New line 12 is the first added line. Placeholder value on purpose (not a real key).
+        patch: [
+          '@@ -8,5 +8,9 @@',
+          ' export const config = {',
+          '   port: Number(process.env.PORT ?? 3000),',
+          '   redisUrl: process.env.REDIS_URL,',
+          "   logLevel: process.env.LOG_LEVEL ?? 'info',",
+          "+  stripeKey: process.env.STRIPE_KEY ?? 'PLACEHOLDER_NOT_A_REAL_KEY',",
+          '+  rateLimit: {',
+          '+    max: Number(process.env.RATE_LIMIT_MAX ?? 100),',
+          '+  },',
+          ' };',
+        ].join('\n'),
+      },
       { prId: pr!.id, path: 'src/api/users.ts', additions: 7, deletions: 2 },
+      { prId: pr!.id, path: 'test/middleware/ratelimit.test.ts', additions: 62, deletions: 0 },
+      { prId: pr!.id, path: 'src/middleware/index.ts', additions: 3, deletions: 1 },
+      { prId: pr!.id, path: 'package.json', additions: 2, deletions: 0 },
+      { prId: pr!.id, path: 'docs/rate-limiting.md', additions: 18, deletions: 0 },
+      { prId: pr!.id, path: 'package-lock.json', additions: 36, deletions: 29 },
     ]);
 
     // pr_commits

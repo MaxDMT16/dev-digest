@@ -47,6 +47,15 @@
 - Gate "fresh data" effects on `!isFetching`, not `isFetchedAfterMount`: the latter stays false forever when `staleTime` skips the mount refetch. `useAutoDeriveIntent(prId, !!pr && !isFetching)` stays at exactly one POST under StrictMode because it keeps the attempted `prId` in a `useRef` and does not retry after an error.
 - Vendored `@devdigest/ui` quirks: `ErrorState` has a hard-coded English Retry label (an i18n key for it would be dead, so none exists), `EmptyState`'s CTA uses a fixed Plus icon, and `Chip` renders a `<button>` with no handler.
 - A fresh worktree has no `client/node_modules`: run `pnpm install --frozen-lockfile` (leaves `pnpm-lock.yaml` unchanged) before `tsc`/`vitest`.
+- 2026-11-29 Smart Diff (`specs/2026-11-29-smart-diff-ui.md`). `DiffTab` renders `SmartDiff` (groups from `GET /pulls/:id/smart-diff`, joined with `pr.files` by path) or plain `DiffViewer` when "Original order" is on or the request fails.
+  - Dots and group counters must count OPEN findings only (`!dismissed_at`). Inline cards use ALL latest-review findings, dismissed ones muted. The first version fed both from the same list, so a Dismiss left the dot and the counter in place. `DiffTab.test.tsx` now covers it.
+  - `components/diff-viewer` stays generic: findings come in through the `DiffAnnotationApi` render prop (`annotations.ts`), never import from `src/app`. A finding is anchored under the LAST add/context line of its range; with no covered line or no patch it goes to the "outside the diff" block, which renders even for a file with zero parsed lines.
+  - The vendored `SeverityBadge` with `compact` is icon-only. Use the non-compact variant when the label must be readable or queryable in tests.
+  - The vendored `Toggle` is a `<button role="switch">` with no name prop. Wrap it in `<label>text<Toggle/></label>` so `getByRole('switch', { name })` works.
+  - Sticky group headers: `PrDetailHeader` publishes its height as `--pr-detail-header-h` on its parent (ResizeObserver, guarded with `typeof ResizeObserver === 'undefined'` because jsdom lacks it). No `overflow: hidden` ancestor may sit between a sticky header and the scrolling `<main>`.
+  - Query key `["smart-diff", prId, headSha]` is invalidated by prefix `["smart-diff", prId]` from Accept/Dismiss, run/review deletion and `useRefreshOnRunsSettled` (true→false of active runs).
+  - `SectionLabel` is rendered uppercase by CSS, so `wait --text` in e2e sees "SMART DIFF · GROUPED BY ROLE". Don't assert such labels in flows.
+  - Known leftovers: `SEVERITY_RANK`/`SEVERITY_STRIPE` in `diff-viewer/constants.ts` duplicate severity order and colours that also live in `FindingsPanel` and `FindingCard` (promote to `lib/findings.ts` when touched next); DiffTab's `useMemo` depends on the `useFindingAction` mutation object, which changes every render.
 
 ## Open Questions
 

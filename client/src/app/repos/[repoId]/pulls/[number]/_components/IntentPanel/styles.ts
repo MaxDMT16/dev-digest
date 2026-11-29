@@ -1,0 +1,52 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  card: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+  } satisfies CSSProperties,
+  right: { display: "flex", alignItems: "center", gap: 10 } satisfies CSSProperties,
+  quote: {
+    margin: 0,
+    paddingLeft: 14,
+    borderLeft: "3px solid var(--border)",
+    fontSize: 15,
+    fontStyle: "italic",
+    lineHeight: 1.55,
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  scopeGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: 20,
+  } satisfies CSSProperties,
+  subLabel: {
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+    marginBottom: 8,
+  } satisfies CSSProperties,
+  list: {
+    margin: 0,
+    paddingLeft: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    fontSize: 13.5,
+    color: "var(--text-secondary)",
+    lineHeight: 1.5,
+  } satisfies CSSProperties,
+  chips: { display: "flex", flexWrap: "wrap", gap: 8 } satisfies CSSProperties,
+  meta: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5 } satisfies CSSProperties,
+  sources: { color: "var(--text-secondary)" } satisfies CSSProperties,
+  muted: { color: "var(--text-muted)" } satisfies CSSProperties,
+  hint: { color: "var(--text-muted)", fontSize: 12.5 } satisfies CSSProperties,
+  center: { display: "flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "var(--text-secondary)" } satisfies CSSProperties,
+} as const;

@@ -15,5 +15,25 @@
     "blame": "blame",
     "noHistory": "No history available for this line.",
     "noCommits": "No commits found for this line."
+  },
+  "intent": {
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "riskAreas": "Risk areas",
+    "regenerate": "Regenerate",
+    "regenerating": "Regenerating…",
+    "deriving": "Deriving intent…",
+    "empty": "No intent derived for this pull request yet.",
+    "derive": "Derive intent",
+    "error": "Couldn't derive the intent.",
+    "sources": "Sources: {sources}",
+    "unfetched": "Not fetched: {hosts}",
+    "lowHint": "Low confidence: the description gives little context, so treat this summary with caution.",
+    "stale": "Derived from an earlier commit ({sha}). Regenerate to refresh.",
+    "confidence": {
+      "high": "High confidence",
+      "medium": "Medium confidence",
+      "low": "Low confidence"
+    }
   }
 }

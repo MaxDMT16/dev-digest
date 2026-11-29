@@ -135,4 +135,47 @@ describe('reviewPullRequest (engine)', () => {
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
   });
+  it('passes intent through to the prompt and the assembly trace', async () => {
+    const users: string[] = [];
+    const recorder: LLMProvider = {
+      id: 'openrouter',
+      async completeStructured<T>(req): Promise<StructuredResult<T>> {
+        users.push(req.messages[1]!.content);
+        return {
+          data: fixture as unknown as T,
+          model: req.model,
+          tokensIn: 0,
+          tokensOut: 0,
+          costUsd: 0,
+          raw: '',
+          attempts: 1,
+        };
+      },
+      async listModels() {
+        return [];
+      },
+      async complete() {
+        throw new Error('not used');
+      },
+      async embed() {
+        return [];
+      },
+    };
+    const diff = await new MockGitClient().diff();
+    const intent = {
+      summary: 'Move the Stripe key to env config.',
+      inScope: ['config'],
+      outOfScope: [],
+      riskAreas: ['secrets'],
+      confidence: 'high' as const,
+    };
+    const withIntent = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder, intent });
+    expect(users[0]).toContain('## PR intent');
+    expect(users[0]).toContain('Move the Stripe key to env config.');
+    expect(withIntent.assembly.intent).toContain('## PR intent');
+
+    const without = await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm: recorder });
+    expect(users[1]).not.toContain('## PR intent');
+    expect(without.assembly.intent).toBeNull();
+  });
 });

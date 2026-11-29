@@ -43,6 +43,14 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 - Lock files and generated dirs: see each package's CLAUDE.md.
 - `docker compose down -v` deletes the real dev DB volume (`devdigest_pgdata`). Never use it to "reset".
 
+## Agents (`.claude/agents/`)
+
+- `researcher` — read-only repo/web research.
+- `planner` — read-only; returns a structured Development Plan with tasks, owned file globs and parallel waves.
+- `implementer-backend` (`server/`, `reviewer-core/`) and `implementer-ui` (`client/`) — implement one planned task each, in the current checkout; run in parallel only on disjoint globs.
+- Flow: `planner` → user approves → save a spec if medium+ → implementers per wave → `/pr-self-review` → `/engineering-insights` (the main session writes `INSIGHTS.md`, not the implementers).
+- Skills are `@`-imported from `.claude/skills/*/SKILL.md` in each agent; never paste skill text into agent files. If an implementer's skill list changes, update `planner` too.
+
 ## Insights loop
 
 - Before working in a package, read its `INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.

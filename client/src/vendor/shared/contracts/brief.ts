@@ -6,10 +6,37 @@ import { z } from 'zod';
  */
 
 // ---- Intent ----
+export const IntentConfidence = z.enum(['high', 'medium', 'low']);
+export type IntentConfidence = z.infer<typeof IntentConfidence>;
+
+export const IntentSourceKind = z.enum([
+  'title',
+  'body',
+  'branch',
+  'commits',
+  'files',
+  'issue',
+  'doc',
+  'external',
+]);
+export type IntentSourceKind = z.infer<typeof IntentSourceKind>;
+
+export const IntentSourceStatus = z.enum(['used', 'truncated', 'missing', 'unfetched']);
+export type IntentSourceStatus = z.infer<typeof IntentSourceStatus>;
+
+/** One input the intent was derived from, with how it was consumed. */
+export const IntentSource = z.object({
+  kind: IntentSourceKind,
+  ref: z.string().max(300),
+  status: IntentSourceStatus,
+});
+export type IntentSource = z.infer<typeof IntentSource>;
+
 export const Intent = z.object({
   intent: z.string(),
   in_scope: z.array(z.string()),
   out_of_scope: z.array(z.string()),
+  risk_areas: z.array(z.string()).default([]),
 });
 export type Intent = z.infer<typeof Intent>;
 

@@ -38,4 +38,4 @@ Stubbed-model tests (`test/run.test.ts` style), grounding and injection cases, s
 
 ## Index
 
-_None yet._
+- [2026-11-29 — PR intent prompt section](2026-11-29-pr-intent-prompt-section.md) — `implemented` (owner: [server spec](../../server/specs/2026-11-29-intent-layer.md))

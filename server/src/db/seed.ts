@@ -209,6 +209,37 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     ]);
   }
 
+  // ---- PR #482 intent (outside `if (!pr)` so existing dev DBs get it) ----
+  await db
+    .insert(t.prIntent)
+    .values({
+      prId: pr!.id,
+      intent:
+        'Add rate limiting to public API endpoints to prevent abuse from unauthenticated clients.',
+      inScope: [
+        'Add middleware for rate limiting',
+        'Apply to /api/public/* routes',
+        'Return 429 with Retry-After header',
+      ],
+      outOfScope: [
+        'Authentication changes',
+        'Adding new endpoints',
+        'Logging / observability for the limiter',
+      ],
+      riskAreas: ['Auth surface touched', 'New dependency: ioredis', 'Adds Redis round-trip per request'],
+      confidence: 'high',
+      sources: [
+        { kind: 'title', ref: 'title', status: 'used' },
+        { kind: 'body', ref: 'body', status: 'used' },
+      ],
+      model: 'deepseek/deepseek-v4-flash',
+      tokensIn: null,
+      tokensOut: null,
+      costUsd: null,
+      headSha: null,
+    })
+    .onConflictDoNothing({ target: t.prIntent.prId });
+
   // ---- built-in agents (the five starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).
   const seedAgents: Array<typeof t.agents.$inferInsert> = [

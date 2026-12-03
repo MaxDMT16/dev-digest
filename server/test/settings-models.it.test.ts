@@ -56,6 +56,12 @@ d('Settings: feature models + secrets status (Testcontainers pg)', () => {
       model: 'gpt-4.1',
     });
 
+    // The intent classifier defaults to a cheap OpenRouter model.
+    expect(await resolveFeatureModel(app.container, workspaceId, 'review_intent')).toEqual({
+      provider: 'openrouter',
+      model: 'deepseek/deepseek-v4-flash',
+    });
+
     await app.close();
   });
 

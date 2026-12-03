@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm test)",
+      "Bash(pnpm exec vitest run *)",
+      "Bash(npm run typecheck)",
+      "Bash(npm test)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

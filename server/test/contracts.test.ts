@@ -23,6 +23,11 @@ import {
   UpdateConventionBody,
   BulkUpdateConventionsBody,
   CreateSkillBody,
+  IntentSource,
+  PrIntentRecord,
+  PrIntentResponse,
+  DeriveIntentBody,
+  FEATURE_MODELS,
 } from '@devdigest/shared';
 
 /**
@@ -325,5 +330,56 @@ describe('Conventions contracts', () => {
     const parsed = CreateSkillBody.parse(base);
     expect(parsed.source).toBeUndefined();
     expect(parsed.evidence_files).toBeUndefined();
+  });
+});
+
+describe('intent layer contracts', () => {
+  const record = {
+    intent: 'Add retry',
+    in_scope: ['retry'],
+    out_of_scope: [],
+    risk_areas: ['auth'],
+    pr_id: 'pr1',
+    confidence: 'medium',
+    sources: [{ kind: 'title', ref: 'PR title', status: 'used' }],
+    model: null,
+    tokens_in: null,
+    tokens_out: null,
+    cost_usd: null,
+    head_sha: null,
+    derived_at: '2026-11-29T00:00:00Z',
+  };
+
+  it('Intent defaults risk_areas to []', () => {
+    expect(Intent.parse({ intent: 'x', in_scope: [], out_of_scope: [] }).risk_areas).toEqual([]);
+  });
+
+  it('PrIntentRecord parses valid and rejects bad confidence', () => {
+    expect(PrIntentRecord.parse(record).confidence).toBe('medium');
+    expect(PrIntentRecord.safeParse({ ...record, confidence: 'certain' }).success).toBe(false);
+  });
+
+  it('IntentSource rejects overlong ref and unknown kind', () => {
+    expect(IntentSource.safeParse({ kind: 'doc', ref: 'x'.repeat(301), status: 'used' }).success).toBe(false);
+    expect(IntentSource.safeParse({ kind: 'bogus', ref: 'x', status: 'used' }).success).toBe(false);
+  });
+
+  it('PrIntentResponse accepts null and a record', () => {
+    expect(PrIntentResponse.parse({ intent: null }).intent).toBeNull();
+    expect(PrIntentResponse.parse({ intent: record }).intent?.pr_id).toBe('pr1');
+    expect(PrIntentResponse.safeParse({ intent: { ...record, confidence: 'x' } }).success).toBe(false);
+  });
+
+  it('DeriveIntentBody accepts empty and force, rejects non-boolean', () => {
+    expect(DeriveIntentBody.parse({})).toEqual({});
+    expect(DeriveIntentBody.parse({ force: true }).force).toBe(true);
+    expect(DeriveIntentBody.safeParse({ force: 'yes' }).success).toBe(false);
+  });
+
+  it('review_intent registry default', () => {
+    const d = FEATURE_MODELS.find((f) => f.id === 'review_intent');
+    expect(d?.label).toBe('Intent');
+    expect(d?.defaultProvider).toBe('openrouter');
+    expect(d?.defaultModel).toBe('deepseek/deepseek-v4-flash');
   });
 });

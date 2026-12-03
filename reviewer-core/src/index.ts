@@ -15,7 +15,9 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  MAX_INTENT_PROMPT_CHARS,
   type PromptParts,
+  type PromptIntent,
   type AssembledPrompt,
 } from './prompt.js';
 

@@ -52,6 +52,19 @@ export const prIntent = pgTable('pr_intent', {
   intent: text('intent').notNull(),
   inScope: jsonb('in_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   outOfScope: jsonb('out_of_scope').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  riskAreas: jsonb('risk_areas').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  confidence: text('confidence').$type<'high' | 'medium' | 'low'>().notNull().default('low'),
+  sources: jsonb('sources')
+    .$type<Array<{ kind: string; ref: string; status: string }>>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  model: text('model'),
+  tokensIn: integer('tokens_in'),
+  tokensOut: integer('tokens_out'),
+  /** null = unknown cost, never 0. */
+  costUsd: doublePrecision('cost_usd'),
+  headSha: text('head_sha'),
+  derivedAt: timestamp('derived_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const prBrief = pgTable('pr_brief', {

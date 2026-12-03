@@ -1,6 +1,6 @@
 import type { Container } from '../../platform/container.js';
-import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import type { PrIntentRecord, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
+import { reviewPullRequest, countBlockers, type PromptIntent } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -40,10 +40,15 @@ export type RunOutcome = {
   costUsd: number | null;
 };
 
+/** Read-only port for the stored PR intent (the run never derives it). */
+export interface StoredIntentReader {
+  get(prId: string): Promise<PrIntentRecord | null>;
+}
+
 /**
  * Owns the background execution of queued agent runs (extracted from
- * ReviewService; behaviour unchanged). Loads the diff + intent once, then
- * map-reduces each agent, streaming events over the runBus and persisting each
+ * ReviewService; behaviour unchanged). Loads the diff and reads the stored PR
+ * intent (never derives it) once, then map-reduces each agent, streaming events over the runBus and persisting each
  * review. Per-agent failures are isolated.
  */
 export class ReviewRunExecutor {
@@ -51,11 +56,12 @@ export class ReviewRunExecutor {
     private container: Container,
     private repo: ReviewRepository,
     private agents: Container['agentsRepo'],
+    private intent?: StoredIntentReader,
   ) {}
 
   /**
    * Background execution of the queued agent runs (NOT awaited by the route).
-   * Loads the diff + intent once, then map-reduces each agent, streaming events
+   * Loads the diff and reads the stored intent once, then map-reduces each agent, streaming events
    * over the runBus and persisting each review. Per-agent failures are isolated.
    */
   async executeRuns(
@@ -66,7 +72,7 @@ export class ReviewRunExecutor {
     logger?: Logger,
   ): Promise<void> {
     // ONE logger fanned out over every queued run: shared pre-work (diff +
-    // intent) is streamed into each target agent's Live Log and persisted into
+    // stored-intent read) is streamed into each target agent's Live Log and persisted into
     // each run's trace. Per-agent work below narrows it to a single run.
     const runLog = new RunLogger(
       this.container.runBus,
@@ -111,6 +117,10 @@ export class ReviewRunExecutor {
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
 
+    // Stored PR intent: read-only. Derivation happens via the intent routes, never
+    // inline here, so a run adds no LLM call. A read error never fails the run.
+    const intent = await this.loadStoredIntent(pull.id, runLog, logger);
+
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
       logger?.info(
@@ -118,7 +128,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, intent, agent, runId, runLog);
         logger?.info(
           {
             runId,
@@ -150,12 +160,13 @@ export class ReviewRunExecutor {
     pull: PullRow,
     repo: typeof schema.repos.$inferSelect,
     diff: UnifiedDiff,
+    intent: PromptIntent | undefined,
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
   ): Promise<RunOutcome> {
     const start = Date.now();
-    // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
+    // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent-read
     // events are already in this run's buffer, so the persisted trace below
     // (built from the buffer) includes them too.
     const runLog = parentLog.forRun(runId, { agent: agent.name });
@@ -231,6 +242,8 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Stored PR intent (untrusted; assemblePrompt fences it). Omitted when none.
+        ...(intent ? { intent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -312,7 +325,7 @@ export class ReviewRunExecutor {
         memory_pulled: [],
         specs_read: [],
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
-        // diff load + intent), not just events recorded inside this method.
+        // diff load + intent read), not just events recorded inside this method.
         log: runLog.logFor(runId),
       };
       runLog.info('Run complete; trace persisted');
@@ -352,6 +365,35 @@ export class ReviewRunExecutor {
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
+    }
+  }
+
+  /**
+   * Read the stored intent for the PR and map it to reviewer-core's PromptIntent.
+   * `undefined` when none is stored or the read fails (logged, run continues).
+   */
+  private async loadStoredIntent(
+    prId: string,
+    runLog: RunLogger,
+    logger?: Logger,
+  ): Promise<PromptIntent | undefined> {
+    try {
+      const rec = await this.intent?.get(prId);
+      if (!rec) {
+        runLog.info('No stored PR intent — reviewing without it');
+        return undefined;
+      }
+      runLog.info(`PR intent attached (confidence: ${rec.confidence})`);
+      return {
+        summary: rec.intent,
+        inScope: rec.in_scope,
+        outOfScope: rec.out_of_scope,
+        riskAreas: rec.risk_areas,
+        confidence: rec.confidence,
+      };
+    } catch (err) {
+      logger?.warn({ prId, err: (err as Error).message }, 'intent: failed to read stored intent');
+      return undefined;
     }
   }
 

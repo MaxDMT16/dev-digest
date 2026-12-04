@@ -5,6 +5,7 @@
 #   ./scripts/dev.sh              # full: docker → migrate → seed → server + client
 #   ./scripts/dev.sh --no-seed    # skip the demo seed
 #   ./scripts/dev.sh --no-client  # run only Postgres + API (no Next.js)
+#   ./scripts/dev.sh --no-mcp     # skip installing/building the MCP server (mcp/)
 #   ./scripts/dev.sh --db-only    # just Postgres + migrate + seed, then exit
 #
 # Idempotent: re-running installs only what's missing, migrations and seed
@@ -18,14 +19,16 @@ cd "$ROOT"
 CONTAINER="devdigest-postgres"
 RUN_SEED=1
 RUN_CLIENT=1
+RUN_MCP=1
 DB_ONLY=0
 
 for arg in "$@"; do
   case "$arg" in
     --no-seed)   RUN_SEED=0 ;;
     --no-client) RUN_CLIENT=0 ;;
+    --no-mcp)    RUN_MCP=0 ;;
     --db-only)   DB_ONLY=1 ;;
-    -h|--help)   sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)   sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown flag: $arg" >&2; exit 2 ;;
   esac
 done
@@ -78,6 +81,13 @@ install_if_needed server
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# mcp/ (stdio MCP server) is launched by the MCP client via .mcp.json, not by this
+# script; we only make sure mcp/dist exists. Uses npm. Skipped with --no-mcp / --db-only.
+if [ "$DB_ONLY" -eq 0 ] && [ "$RUN_MCP" -eq 1 ]; then
+  [ -d mcp/node_modules ] || { log "installing deps in mcp"; (cd mcp && npm ci); }
+  log "building mcp (mcp/dist)"
+  (cd mcp && npm run build)
+fi
 
 # --- migrate + seed ----------------------------------------------------------
 log "applying migrations"
@@ -104,6 +114,10 @@ trap cleanup EXIT INT TERM
 log "starting API on :3001 (server)"
 (cd server && pnpm dev) &
 SERVER_PID=$!
+
+if [ "$RUN_MCP" -eq 1 ]; then
+  log "MCP built: Claude Code launches it from .mcp.json (mcp/dist/index.js)"
+fi
 
 if [ "$RUN_CLIENT" -eq 1 ]; then
   log "starting web on :3000 (client) — Ctrl-C to stop both"

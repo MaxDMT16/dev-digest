@@ -5,7 +5,7 @@ This file is a map. Per-package rules live in `<package>/CLAUDE.md` and load aut
 
 ## Layout
 
-**Not a workspace.** There is no root `package.json`: four standalone packages, each with its own deps and lockfile. Always `cd` into a package before running commands. Node ≥ 22; Docker for Postgres only.
+**Not a workspace.** There is no root `package.json`: five standalone packages, each with its own deps and lockfile. Always `cd` into a package before running commands. Node ≥ 22; Docker for Postgres only.
 
 | Dir | Package | What | Pkg mgr |
 |-----|---------|------|---------|
@@ -13,6 +13,7 @@ This file is a map. Per-package rules live in `<package>/CLAUDE.md` and load aut
 | `client/` | `@devdigest/web` :3000 | Next.js 15 studio UI | pnpm |
 | `reviewer-core/` | `@devdigest/reviewer-core` | Pure review engine (diff → prompt → LLM → findings) | npm |
 | `e2e/` | `@devdigest/e2e` | Deterministic browser flows (no LLM) | npm |
+| `mcp/` | `@devdigest/mcp` | Local stdio MCP server; thin client of the API (`.mcp.json`, built by `dev.sh`) | npm |
 
 Each package has the same doc set: `README.md`, `docs/`, `specs/`, `INSIGHTS.md` (`e2e/specs/` holds test flows).
 
@@ -48,7 +49,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 
 - `researcher` — read-only repo/web research.
 - `planner` — read-only; returns a structured Development Plan with tasks, owned file globs and parallel waves.
-- `implementer-backend` (`server/`, `reviewer-core/`) and `implementer-ui` (`client/`) — implement one planned task each, in the current checkout; run in parallel only on disjoint globs.
+- `implementer-backend` (`server/`, `reviewer-core/`, `mcp/`) and `implementer-ui` (`client/`) — implement one planned task each, in the current checkout; run in parallel only on disjoint globs.
 - Flow: `planner` → user approves → save a spec if medium+ → implementers per wave → `/pr-self-review` → `/engineering-insights` (the main session writes `INSIGHTS.md`, not the implementers).
 - Skills are `@`-imported from `.claude/skills/*/SKILL.md` in each agent; never paste skill text into agent files. If an implementer's skill list changes, update `planner` too.
 

@@ -21,7 +21,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
 | [`planner`](planner.md) | opus | Read, Grep, Glob, Skill | yes | Before any medium+ change; you need a task breakdown with parallel waves and a spec draft |
-| [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/` and/or `reviewer-core/` |
+| [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
 | [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash | no | Tests for finished behavior, in test paths only |
 | [`architecture-reviewer`](architecture-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
@@ -77,11 +77,11 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 **When to use:** once a planned task has owned file globs and acceptance checks. Typically run in parallel with other implementers whose globs do not overlap.
 
-**Purpose:** implement exactly one backend task in `server/` and/or `reviewer-core/`: routes, services, repositories, Drizzle schema, adapters, Zod contracts, tests.
+**Purpose:** implement exactly one backend task in `server/`, `reviewer-core/` and/or `mcp/`: routes, services, repositories, Drizzle schema, adapters, Zod contracts, MCP tools, tests.
 
 **Input required:** task id, goal, owned file globs, acceptance checks, `skills_applied`. If any is missing, it stops and reports.
 
-**Step 0 (mandatory):** read `INSIGHTS.md` of each touched package (`server/`, `reviewer-core/`) and the package `AGENTS.md`.
+**Step 0 (mandatory):** read `INSIGHTS.md` of each touched package (`server/`, `reviewer-core/`, `mcp/`) and the package `AGENTS.md`.
 
 **Constraints:**
 - Edits only files matching its owned globs. It never runs `git stash/checkout/reset/commit/push`, never opens PRs, and does no repo-wide formatting, codegen or installs.
@@ -89,7 +89,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 - It does not touch `server/src/db/migrations/**`, lock files, `clones/`, `dist/`, `node_modules/`, `.claude/skills/*` or `skills-lock.json`.
 - Module shape is `routes.ts → service.ts → repository.ts`. `reviewer-core` stays pure (no DB, GitHub or filesystem). Secrets go through `LocalSecretsProvider`. Tests are hermetic; DB tests are named `*.it.test.ts`.
 
-**Definition of done:** `server/`: `pnpm typecheck` and `pnpm exec vitest run --exclude '**/*.it.test.ts'` (plus `pnpm exec vitest run .it.test` if DB or routes changed). `reviewer-core/`: `npm run typecheck && npm test`, then the server typecheck and unit tests.
+**Definition of done:** `server/`: `pnpm typecheck` and `pnpm exec vitest run --exclude '**/*.it.test.ts'` (plus `pnpm exec vitest run .it.test` if DB or routes changed). `reviewer-core/`: `npm run typecheck && npm test`, then the server typecheck and unit tests. `mcp/`: `npm run typecheck && npm test && npm run check:boundaries && npm run build && npm run test:smoke`.
 
 **Return format:** `Task <id>: DONE | PARTIAL | BLOCKED` with changed files, INSIGHTS read/applied, commands run, deviations, open issues, candidate INSIGHTS.
 

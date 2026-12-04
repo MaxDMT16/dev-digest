@@ -39,7 +39,7 @@ Invoke on demand via the Skill tool (not preloaded): `mermaid-diagram` for diagr
 
 ## Project map (verify with Glob; it may be stale)
 
-Not a workspace: four standalone packages, no root `package.json`.
+Not a workspace: five standalone packages, no root `package.json`.
 
 | Package | Role | Pkg mgr |
 |---------|------|---------|
@@ -47,6 +47,7 @@ Not a workspace: four standalone packages, no root `package.json`.
 | `client/` | Next.js 15 studio UI (:3000) | pnpm |
 | `reviewer-core/` | Pure review engine (diff → prompt → LLM → findings) | npm |
 | `e2e/` | Deterministic browser flows (no LLM) | npm |
+| `mcp/` | Local stdio MCP server, thin client of the API (`@devdigest/mcp`) | npm |
 
 - Server modules in `server/src/modules/`: `agents`, `conventions`, `polling`, `pulls`, `repo-intel`, `repos`, `reviews`, `settings`, `skills`, `workspace` (+ `_shared`). Module shape: `routes.ts → service.ts → repository.ts` (+ `constants.ts`, `index.ts`).
 - Ports/adapters: `server/src/adapters/`, DI container `server/src/platform/container.ts`, Drizzle schema `server/src/db/schema/`.

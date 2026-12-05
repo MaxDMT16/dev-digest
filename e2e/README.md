@@ -102,3 +102,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `07-settings` | `/settings/api-keys` + `/settings/models` → section titles render |
 | `08-skills` | `/skills` → seeded cards → open a skill (Config, Preview, Versions) → Security Reviewer's Skills tab shows `3 of 12 enabled` |
 | `10-pr-overview` | PR #482 → Overview tab → seeded Intent panel (sentence, In scope item, risk chip, confidence badge) |
+| `11-pr-smart-diff` | PR #482 → Files changed → five role groups, findings counter, inline finding under `src/config.ts`, outside-the-diff block, Original order switch |

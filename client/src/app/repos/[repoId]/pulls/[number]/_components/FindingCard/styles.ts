@@ -24,6 +24,11 @@ export const s = {
     padding: "14px 16px",
     cursor: "pointer",
   } satisfies CSSProperties,
+  headerCompact: {
+    alignItems: "center",
+    padding: "8px 12px",
+  } satisfies CSSProperties,
+  titleRowCompact: { flexWrap: "nowrap", overflow: "hidden" } satisfies CSSProperties,
   badgeWrap: { paddingTop: 1 } satisfies CSSProperties,
   headerMain: { flex: 1, minWidth: 0 } satisfies CSSProperties,
   titleRow: {

@@ -41,3 +41,4 @@ Component / hook tests (RTL + jsdom) and e2e flows: what is covered, and what is
 - [2026-11-28 — Conventions UI: review candidates, create skill from accepted set](2026-11-28-conventions-ui.md) — `implemented` (contracts and behaviour: [server spec](../../server/specs/2026-11-28-conventions-extractor.md))
 - [2026-11-29 — Skill card: version badge and confirm modal](2026-11-29-skill-card-version-and-confirm-modal.md) — `implemented` (client-only, no contract change)
 - [2026-11-29 — Intent panel on PR Overview (auto-derive, regenerate)](2026-11-29-intent-panel-ui.md) — `implemented` (contracts and behaviour: [server spec](../../server/specs/2026-11-29-intent-layer.md))
+- [2026-11-29 — Smart Diff UI: grouped Files changed, inline findings](2026-11-29-smart-diff-ui.md) — `implemented` (contracts and behaviour: [server spec](../../server/specs/2026-11-29-smart-diff.md))

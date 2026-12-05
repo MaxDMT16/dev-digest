@@ -8,15 +8,18 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
+import type { DiffAnnotationApi } from "../annotations";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
 
 export function DiffViewer({
   files,
   commenting,
+  annotations,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
+  annotations?: DiffAnnotationApi;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -24,8 +27,8 @@ export function DiffViewer({
   }
   return (
     <div style={s.list}>
-      {files.map((f, i) => (
-        <FileCard key={i} file={f} commenting={commenting} />
+      {files.map((f) => (
+        <FileCard key={f.path} file={f} commenting={commenting} annotations={annotations} />
       ))}
     </div>
   );

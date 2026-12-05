@@ -28,6 +28,24 @@ export function PrDetailHeader({
   onRunStart,
   onRunsStarted,
 }: PrDetailHeaderProps) {
+  // Publish this header's height on the parent so sticky children (Smart Diff
+  // group headers) can stick right below it.
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = rootRef.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    const write = () => parent.style.setProperty("--pr-detail-header-h", `${el.offsetHeight}px`);
+    write();
+    if (typeof ResizeObserver === "undefined") return () => parent.style.removeProperty("--pr-detail-header-h");
+    const ro = new ResizeObserver(write);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      parent.style.removeProperty("--pr-detail-header-h");
+    };
+  }, []);
+
   const handleRunStart = useCallback(() => {
     onRunStart();
   }, [onRunStart]);
@@ -44,7 +62,7 @@ export function PrDetailHeader({
         : "var(--warn)";
 
   return (
-    <div style={s.root}>
+    <div ref={rootRef} style={s.root}>
       <div style={s.titleRow}>
         <div style={s.titleCol}>
           <h1 style={s.h1}>

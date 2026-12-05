@@ -1,7 +1,7 @@
 ---
 name: architecture-reviewer
 description: Use after implementation, on a diff, to check layer boundaries, coupling and abstraction leaks (routes → service → repository, reviewer-core purity, vendor/shared copies, path aliases). Read-only; returns findings, never edits files.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Skill
 skills:
   - onion-architecture

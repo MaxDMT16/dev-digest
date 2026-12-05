@@ -1,7 +1,7 @@
 ---
 name: plan-verifier
 description: Use once, right after the last implementation wave and before test-writer and reviewers, to check the change against the requirements and the approved plan/spec: what is met, partial, missing, out of scope, and which ACs still have no test (the input for test-writer). Read-only judge; never edits files and never runs checks.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob
 ---
 

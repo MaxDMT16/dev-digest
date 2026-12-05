@@ -25,6 +25,8 @@ Each package has the same doc set: `README.md`, `docs/`, `specs/`, `INSIGHTS.md`
 ./scripts/mcp.sh      # all mcp/ checks in one run: typecheck, boundaries, units, smoke (--quick --no-install --live)
 ```
 
+In Claude Code: `/sdd-implement <spec> <plan> [--ui <img>...] [--with-tests] [--no-pr]` runs everything after the approved spec + plan (see Agents).
+
 Before opening a PR run `/pr-self-review`; a hook blocks `gh pr create/merge` without a passing verdict.
 
 Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
@@ -59,7 +61,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 - `implementation-planner` — reviews the requirements, asks clarifying questions, asks single- vs multi-agent, then saves the plan to `docs/plans/YYYY-MM-DD-<slug>-plan.md` (tasks, owned file globs and waves, or sequential steps, plus an Execution manifest of ready task briefs). Writes only that file (hook-enforced); does not write specs and executes nothing.
 - `implementer-backend` (`server/`, `reviewer-core/`, `mcp/`) and `implementer-ui` (`client/`) — implement one planned task each, including the tests for the ACs it covers, in the current checkout; run in parallel only on disjoint globs.
 - `plan-verifier` — read-only; runs once after implementation: requirement matrix plus the list of ACs without a test. `test-writer` writes only those missing tests (plus integration/e2e tasks the plan gives it).
-- Flow: `spec-creator` (medium+: spec = what) → user approves the spec → `implementation-planner` (plan = how) → user approves → new chat executes the saved plan: implementers per wave (or one single-agent pass) → `plan-verifier` → fixes → `test-writer` (gaps only) ∥ reviewers → `/pr-self-review` → `/engineering-insights` (the main session writes `INSIGHTS.md`, not the implementers).
+- Flow: `spec-creator` (medium+: spec = what) → user approves the spec → `implementation-planner` (plan = how) → user approves → new chat executes the saved plan: `/sdd-implement <spec> <plan> --ui <screens>` runs: implementers per wave (or one single-agent pass) → `plan-verifier` (Sonnet) → fixes → `architecture-reviewer` (Sonnet) with up to 3 fix iterations → `/pr-self-review` (you run it) → `/engineering-insights` → PR to the fork. `test-writer` is skipped by default (`--with-tests` enables it; untested ACs go back to implementers). The main session writes `INSIGHTS.md`, not the implementers.
 - Agents get skills through the `skills:` frontmatter (full text preloaded; keep it to the one or two always needed) or the Skill tool on demand. `@path` lines do **not** work in agent files (only in CLAUDE.md/AGENTS.md); never paste skill text into agent files. If an implementer's skill list changes, update `implementation-planner` too.
 
 ## Insights loop

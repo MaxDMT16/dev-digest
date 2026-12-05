@@ -5,8 +5,10 @@ Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines 
 ## Flow
 
 ```
-brainstorm → spec-creator → implementation-planner → [new chat] implementer (waves) → plan-verifier → fixes → (test-writer ∥ architecture-reviewer)
+brainstorm → spec-creator → implementation-planner → [new chat] implementer (waves) → plan-verifier → fixes → (test-writer, off by default) ∥ architecture-reviewer → fix iterations (max 3)
 ```
+
+Steps after the approved spec + plan are automated by the `/sdd-implement` skill ([`../skills/sdd-implement/SKILL.md`](../skills/sdd-implement/SKILL.md)): `test-writer` is skipped unless `--with-tests`; untested ACs go back to implementers; `plan-verifier` and `architecture-reviewer` run on Sonnet to save tokens.
 
 "implementer" is the pair `implementer-backend` / `implementer-ui`. For medium+ changes the user approves the spec (what) from `spec-creator`, then the plan (how) from `implementation-planner`, before implementation. The planner saves the plan to `docs/plans/`; a new chat executes it from the plan's Execution manifest. Implementers write the tests for the ACs their tasks cover. `plan-verifier` runs once, right after implementation: its matrix says what to finish, and its "AC without a test" list is the whole brief for `test-writer`, so tests are written for complete functionality and only where missing. After the chain: `/pr-self-review` (runs all tests) → `/engineering-insights`.
 
@@ -25,9 +27,9 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
 | [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | no | After `plan-verifier`: only the ACs it lists as untested, plus integration/e2e tasks; test paths only |
-| [`architecture-reviewer`](architecture-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
+| [`architecture-reviewer`](architecture-reviewer.md) | sonnet | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
 | [`security-reviewer`](security-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Exploitable issues with severity, on a diff or area |
-| [`plan-verifier`](plan-verifier.md) | opus | Read, Grep, Glob | yes | Once, right after implementation: change vs requirements and plan/spec, plus the "AC without a test" list for `test-writer` |
+| [`plan-verifier`](plan-verifier.md) | sonnet | Read, Grep, Glob | yes | Once, right after implementation: change vs requirements and plan/spec, plus the "AC without a test" list for `test-writer` |
 | [`doc-writer`](doc-writer.md) | sonnet | Read, Grep, Glob, Edit, Write | no | Update or add docs under `docs/` folders |
 
 ---

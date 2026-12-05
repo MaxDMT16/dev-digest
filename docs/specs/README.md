@@ -113,5 +113,5 @@ Specs written before this format (Size & risk / Design / Affected files / Test p
 
 ## Index
 
-- [2026-11-29 — Subagent roster (minimal write access)](2026-11-29-subagent-roster.md) — `implemented` (repo tooling, previous format)
+- [2026-11-29 — Subagent roster (minimal write access)](2026-11-29-subagent-roster.md) — `approved` (repo tooling, previous format; amended 2026-12-05)
 - [2026-12-05 — Blast Radius](2026-12-05-blast-radius.md) — `implemented` (owner spec; server, client, mcp and e2e link here)

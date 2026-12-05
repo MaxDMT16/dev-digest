@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set plus **skills**. Later milestones add their own modules
-> (intent/smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
+> (blast, brief/context/onboarding, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -71,8 +71,9 @@ flowchart TB
   subgraph Review["Review & runs"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
-  subgraph Intent["PR intent"]
+  subgraph Intent["PR intent & smart diff"]
     intent["intent<br/>GET · POST /pulls/:id/intent"]
+    smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills (GET · POST · PUT)"]
@@ -139,6 +140,14 @@ markdown `body`) that is injected into an agent's prompt. Spec:
   outbound requests. Imports go through the same preview → confirm path.
 - **Stats** (`GET /skills/:id/stats`) are correlational: they count runs in which the skill
   was present, not an effect of the skill.
+
+## Smart diff
+
+`modules/smart-diff` serves `GET /pulls/:id/smart-diff`: PR files grouped by path into
+core / tests / wiring / docs / boilerplate (always 5 groups, that order), with the start
+lines of open findings (latest review per agent, dismissed excluded). Deterministic, no
+model call. Patterns and precedence: `src/modules/smart-diff/constants.ts`. Spec:
+[specs/2026-11-29-smart-diff.md](specs/2026-11-29-smart-diff.md).
 
 ## PR intent
 

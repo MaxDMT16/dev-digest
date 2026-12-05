@@ -24,6 +24,14 @@
     "e2e": {
       "commands": [{ "name": "typecheck", "cmd": "npm run typecheck" }],
       "alsoChecks": []
+    },
+    "mcp": {
+      "commands": [
+        { "name": "typecheck", "cmd": "npm run typecheck" },
+        { "name": "boundaries", "cmd": "npm run check:boundaries" },
+        { "name": "test", "cmd": "npm test" }
+      ],
+      "alsoChecks": []
     }
   },
   "keyDeps": { "server": ["reviewer-core"] },

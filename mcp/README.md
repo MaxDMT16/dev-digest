@@ -69,6 +69,7 @@ npm test                  # hermetic units
 npm run check:boundaries  # onion boundary rules
 npm run build
 npm run test:smoke        # stdio smoke against a fake API
+./scripts/mcp.sh           # (repo root) all of the above in one run; --quick, --no-install, --live
 ```
 
 ## Troubleshooting

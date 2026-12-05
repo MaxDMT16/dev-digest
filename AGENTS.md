@@ -22,6 +22,7 @@ Each package has the same doc set: `README.md`, `docs/`, `specs/`, `INSIGHTS.md`
 ```sh
 ./scripts/dev.sh      # from zero: Postgres + install + migrate + seed + API + web (--no-seed --no-client --db-only)
 ./scripts/e2e.sh      # hermetic browser e2e on alternate ports; never touches the dev DB
+./scripts/mcp.sh      # all mcp/ checks in one run: typecheck, boundaries, units, smoke (--quick --no-install --live)
 ```
 
 Before opening a PR run `/pr-self-review`; a hook blocks `gh pr create/merge` without a passing verdict.

@@ -19,7 +19,7 @@
       "quickFocus": null
     },
     "onion-architecture": {
-      "globs": ["server/src/**/*.ts", "reviewer-core/src/**/*.ts"],
+      "globs": ["server/src/**/*.ts", "reviewer-core/src/**/*.ts", "mcp/src/**/*.ts"],
       "exclude": ["server/src/db/migrations/**"],
       "quickFocus": "onion checklist items 1-5"
     },
@@ -59,7 +59,7 @@
     },
     "security": {
       "globs": [
-        "{server,client,reviewer-core}/src/**",
+        "{server,client,reviewer-core,mcp}/src/**",
         ".env.example",
         "scripts/**",
         "docker-compose.yml",
@@ -81,5 +81,5 @@
     "**/*.md",
     "**/*.tsbuildinfo"
   ],
-  "packages": ["server", "client", "reviewer-core", "e2e"]
+  "packages": ["server", "client", "reviewer-core", "e2e", "mcp"]
 }

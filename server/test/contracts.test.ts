@@ -78,6 +78,32 @@ describe('AI contracts parse fixtures', () => {
     expect(f.trifecta_components).toContain('exfil_path');
   });
 
+  it('BlastRadius: new optional fields', () => {
+    const old = { changed_symbols: [], downstream: [], summary: 's' };
+    expect(() => BlastRadius.parse(old)).not.toThrow();
+    const full = BlastRadius.parse({
+      ...old,
+      downstream: [
+        {
+          symbol: 'a',
+          callers: [],
+          endpoints_affected: [],
+          crons_affected: [],
+          file: 'a.ts',
+          kind: 'function',
+          callers_total: 7,
+        },
+      ],
+      degraded: true,
+      reason: 'index_partial',
+      ref_sha: 'abc123',
+    });
+    expect(full.reason).toBe('index_partial');
+    expect(full.downstream[0]?.callers_total).toBe(7);
+    expect(BlastRadius.parse({ ...old, reason: null, ref_sha: null }).reason).toBeNull();
+    expect(() => BlastRadius.parse({ ...old, reason: 'bogus' })).toThrow();
+  });
+
   it('Intent / BlastRadius / Risks / PrHistory', () => {
     expect(() =>
       Intent.parse({ intent: 'x', in_scope: ['a'], out_of_scope: ['b'] }),
@@ -396,5 +422,17 @@ describe('intent layer contracts', () => {
     expect(d?.label).toBe('Intent');
     expect(d?.defaultProvider).toBe('openrouter');
     expect(d?.defaultModel).toBe('deepseek/deepseek-v4-flash');
+  });
+
+  it('PrHistory: old literal parses; degraded/reason are optional; unknown reason fails', () => {
+    expect(PrHistory.parse({ history: [] })).toEqual({ history: [] });
+    const ok = PrHistory.parse({ history: [], degraded: true, reason: 'no_token' });
+    expect(ok.degraded).toBe(true);
+    expect(ok.reason).toBe('no_token');
+    expect(PrHistory.parse({ history: [], reason: null }).reason).toBeNull();
+    for (const reason of ['no_token', 'github_error', 'rate_limited', 'no_files']) {
+      expect(PrHistory.safeParse({ history: [], degraded: true, reason }).success).toBe(true);
+    }
+    expect(PrHistory.safeParse({ history: [], degraded: true, reason: 'boom' }).success).toBe(false);
   });
 });

@@ -43,3 +43,4 @@ Unit / integration / e2e: what is covered, and what is deliberately not.
 - [2026-11-29 — API Contract Reviewer: built-in agent + four seeded skills](2026-11-29-api-contract-reviewer.md) — `implemented`
 - [2026-11-29 — Intent Layer: derive PR motivation, persist, feed the review prompt](2026-11-29-intent-layer.md) — `implemented` (owner spec; client, reviewer-core and e2e specs link here)
 - [2026-11-29 — Smart Diff: role-grouped Files changed with review findings inline](2026-11-29-smart-diff.md) — `implemented` (owner spec; client and e2e specs link here)
+- [2026-12-05 — Blast Radius](../../docs/specs/2026-12-05-blast-radius.md) — `implemented` (owner spec; client, mcp and e2e link here)

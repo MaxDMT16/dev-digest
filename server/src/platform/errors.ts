@@ -40,6 +40,13 @@ export class ExternalServiceError extends AppError {
   }
 }
 
+/** An upstream (e.g. GitHub) throttled us; adapters map SDK rate-limit errors to this. */
+export class RateLimitError extends AppError {
+  constructor(message = 'Upstream rate limit exceeded', details?: unknown) {
+    super('rate_limited', message, 429, details);
+  }
+}
+
 export class ConfigError extends AppError {
   constructor(message: string, details?: unknown) {
     super('config_error', message, 500, details);

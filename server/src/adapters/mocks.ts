@@ -8,6 +8,7 @@ import type {
   StructuredResult,
   Embedder,
   GitHubClient,
+  PathPullRequest,
   RepoRef,
   PrMeta,
   PrDetail,
@@ -126,6 +127,10 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Merged PRs returned by listMergedPullsForPath (same list for every path), or per-path map. */
+  pathPulls?: PathPullRequest[] | Record<string, PathPullRequest[]>;
+  /** Make listMergedPullsForPath reject with this error. */
+  pathPullsError?: Error;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -133,8 +138,21 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  public pathPullsCalls: { path: string; maxCommits: number }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
+
+  async listMergedPullsForPath(
+    _repo: RepoRef,
+    path: string,
+    opts: { maxCommits: number },
+  ): Promise<PathPullRequest[]> {
+    this.pathPullsCalls.push({ path, maxCommits: opts.maxCommits });
+    if (this.opts.pathPullsError) throw this.opts.pathPullsError;
+    const p = this.opts.pathPulls;
+    if (!p) return [];
+    return Array.isArray(p) ? p : (p[path] ?? []);
+  }
 
   async listPullRequests(_repo: RepoRef): Promise<PrMeta[]> {
     return (

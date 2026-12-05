@@ -32,7 +32,9 @@ import { RepoIntelRepository, type FullSymbolRow } from './repository.js';
 import type {
   BlastCallerRow,
   BlastChangedSymbol,
+  BlastOptions,
   BlastResult,
+  DegradedReason,
   FileRankRow,
   IndexResult,
   IndexState,
@@ -217,11 +219,17 @@ export class RepoIntelService implements RepoIntel {
    * every caller gets `rank: 0` and HTTP impact is detected by re-reading the
    * clone (not the index). T2 promotes this path to the persistent layer.
    */
-  async getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult> {
+  async getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    opts?: BlastOptions,
+  ): Promise<BlastResult> {
+    if (opts?.indexOnly) return this.indexOnlyBlast(repoId, changedFiles, opts);
+
     // T3: serve from the persistent index when it's built. Falls through to the
     // ripgrep best-effort below when the flag is off / index is absent.
     if (this.container.config.repoIntelEnabled && changedFiles.length > 0) {
-      const persistent = await this.tryPersistentBlast(repoId, changedFiles);
+      const persistent = await this.tryPersistentBlast(repoId, changedFiles, opts);
       if (persistent) return persistent;
     }
 
@@ -304,46 +312,97 @@ export class RepoIntelService implements RepoIntel {
   }
 
   /**
-   * Persistent-index blast (T3): reads symbols / resolved references / file_rank
-   * / file_facts straight from Postgres — NO clone parsing on the hot path.
-   * Returns `null` when the index isn't usable (caller falls back to ripgrep).
-   *
-   * Callers are PRECISE: only references whose `decl_file` resolved to a changed
-   * file count. That favours precision over recall — an ambiguous
-   * (NULL decl_file) reference is not asserted as a caller.
+   * Index-only blast: reads ONLY Postgres (index state, symbols, references,
+   * file_rank, file_facts). Never calls `codeIndex.*`, `readContainedFile`,
+   * `git.*` or the parser, and never throws on missing/failed data: every
+   * status maps to a valid (possibly empty) result.
+   */
+  private async indexOnlyBlast(
+    repoId: string,
+    changedFiles: string[],
+    opts: BlastOptions,
+  ): Promise<BlastResult> {
+    const empty = (reason: DegradedReason): BlastResult => ({
+      changedSymbols: [],
+      callers: [],
+      impactedEndpoints: [],
+      degraded: true,
+      reason,
+    });
+    if (!this.container.config.repoIntelEnabled) return empty('flag_off');
+
+    const state = await this.repo.tryGetIndexState(repoId);
+    if (!state || !state.lastIndexedSha) return empty('no_data');
+    if (state.status === 'failed') return empty('index_failed');
+    if (state.status === 'degraded') return empty(state.degradedReason ?? 'index_failed');
+
+    const data = await this.readPersistentBlast(repoId, changedFiles, opts);
+    return {
+      ...data,
+      indexedSha: state.lastIndexedSha,
+      ...(state.status === 'partial'
+        ? { degraded: true, reason: 'index_partial' as const }
+        : { degraded: false }),
+    };
+  }
+
+  /**
+   * Legacy persistent-index blast (T3). Returns `null` when the index isn't
+   * usable (caller falls back to ripgrep).
    */
   private async tryPersistentBlast(
     repoId: string,
     changedFiles: string[],
+    opts?: BlastOptions,
   ): Promise<BlastResult | null> {
     const state = await this.repo.tryGetIndexState(repoId);
     if (!state || (state.status !== 'full' && state.status !== 'partial')) return null;
+    return { ...(await this.readPersistentBlast(repoId, changedFiles, opts)), degraded: false };
+  }
 
-    // Changed symbols = declared in a changed file. Skip the qualified
-    // `Class.method` dual-emit (the bare form already covers the name).
+  /**
+   * Shared persistent read: symbols / resolved references / file_rank /
+   * file_facts straight from Postgres — NO clone parsing.
+   *
+   * Callers are PRECISE: only references whose `decl_file` resolved to a changed
+   * file count (precision over recall). Rows are attributed by
+   * (declFile, toSymbol), so same-named symbols in two changed files never mix.
+   * Rows where the caller file is the declaring file are dropped (NFR-5).
+   * No global cap here: per-symbol limits belong to the consumer.
+   */
+  private async readPersistentBlast(
+    repoId: string,
+    changedFiles: string[],
+    opts?: BlastOptions,
+  ): Promise<BlastResult> {
     const declRows = await this.repo.getSymbolRows(repoId, changedFiles);
     const changedSymbols: BlastChangedSymbol[] = [];
     const nameSet = new Set<string>();
-    const seenSym = new Set<string>();
+    const changedKeys = new Set<string>();
     for (const s of declRows) {
       if (s.name.includes('.')) continue;
-      const key = `${s.name}:${s.path}`;
-      if (!seenSym.has(key)) {
-        seenSym.add(key);
-        changedSymbols.push({ file: s.path, name: s.name, kind: s.kind });
-      }
+      if (!intersectsRanges(s, opts?.changedRanges?.[s.path])) continue;
+      const key = `${s.path}\u0000${s.name}`;
+      if (changedKeys.has(key)) continue;
+      changedKeys.add(key);
+      const sym: BlastChangedSymbol = { file: s.path, name: s.name, kind: s.kind };
+      if (s.line != null) sym.line = s.line;
+      if (s.endLine != null) sym.endLine = s.endLine;
+      changedSymbols.push(sym);
       nameSet.add(s.name);
     }
     if (nameSet.size === 0) {
-      return { changedSymbols, callers: [], impactedEndpoints: [], degraded: false };
+      return { changedSymbols, callers: [], impactedEndpoints: [] };
     }
 
-    // Resolved cross-file callers.
-    const callerRows = await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet]);
-    const callerFiles = [...new Set(callerRows.map((c) => c.fromPath))];
+    // Hop 1: resolved cross-file callers of the changed symbols.
+    const hop1Raw = (
+      await this.repo.getResolvedCallers(repoId, changedFiles, [...nameSet])
+    ).filter((c) => c.fromPath !== c.declFile && changedKeys.has(`${c.declFile}\u0000${c.toSymbol}`));
+    const hop1Files = [...new Set(hop1Raw.map((c) => c.fromPath))];
 
     // Enclosing caller symbol from the callers' persistent symbol rows.
-    const callerSymRows = await this.repo.getSymbolRows(repoId, callerFiles);
+    const callerSymRows = await this.repo.getSymbolRows(repoId, hop1Files);
     const symsByFile = new Map<string, FullSymbolRow[]>();
     for (const s of callerSymRows) {
       const arr = symsByFile.get(s.path);
@@ -353,27 +412,44 @@ export class RepoIntelService implements RepoIntel {
 
     const callers: BlastCallerRow[] = [];
     const seenCaller = new Set<string>();
-    for (const c of callerRows) {
-      const enclosing =
-        enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line) ??
-        c.fromPath.split('/').pop() ??
-        c.fromPath;
-      const key = `${c.fromPath}|${enclosing}|${c.toSymbol}`;
+    const enclosingNames = new Set<string>();
+    for (const c of hop1Raw) {
+      const real = enclosingFromRows(symsByFile.get(c.fromPath) ?? [], c.line);
+      if (real) enclosingNames.add(real);
+      const enclosing = real ?? c.fromPath.split('/').pop() ?? c.fromPath;
+      const key = `${c.fromPath}|${enclosing}|${c.declFile}|${c.toSymbol}`;
       if (seenCaller.has(key)) continue;
       seenCaller.add(key);
       callers.push({
         file: c.fromPath,
         symbol: enclosing,
         viaSymbol: c.toSymbol,
+        viaFile: c.declFile,
         line: c.line,
         rank: c.rank,
       });
     }
     callers.sort((a, b) => b.rank - a.rank);
 
-    // Precomputed facts per caller file (endpoints + crons), so consumers can
-    // attribute them to the changed symbol whose callers live in that file.
-    const facts = await this.repo.getFileFacts(repoId, callerFiles);
+    // Hop 2 (D4-B): callers of the hop-1 callers' enclosing symbols.
+    const secondHop: NonNullable<BlastResult['secondHop']> = [];
+    const hop2Files = new Set<string>();
+    if (BFS_DEPTH >= 2 && hop1Files.length > 0 && enclosingNames.size > 0) {
+      const seenHop2 = new Set<string>();
+      const hop2Raw = await this.repo.getResolvedCallers(repoId, hop1Files, [...enclosingNames]);
+      for (const c of hop2Raw) {
+        if (c.fromPath === c.declFile) continue;
+        const key = `${c.declFile}|${c.toSymbol}|${c.fromPath}|${c.line}`;
+        if (seenHop2.has(key)) continue;
+        seenHop2.add(key);
+        secondHop.push({ viaFile: c.declFile, viaSymbol: c.toSymbol, file: c.fromPath, line: c.line });
+        hop2Files.add(c.fromPath);
+      }
+    }
+
+    // Precomputed facts per caller file (hop 1 and hop 2), so consumers can
+    // attribute endpoints/crons to the changed symbol they reach.
+    const facts = await this.repo.getFileFacts(repoId, [...new Set([...hop1Files, ...hop2Files])]);
     const endpoints = new Set<string>();
     const factsByFile: Record<string, { endpoints: string[]; crons: string[] }> = {};
     for (const f of facts) {
@@ -383,10 +459,10 @@ export class RepoIntelService implements RepoIntel {
 
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers,
       impactedEndpoints: [...endpoints],
       factsByFile,
-      degraded: false,
+      ...(secondHop.length > 0 ? { secondHop } : {}),
     };
   }
 
@@ -730,6 +806,17 @@ const JUNK_PATH_PATTERNS = [
 function isJunkPath(path: string): boolean {
   const lower = path.toLowerCase();
   return JUNK_PATH_PATTERNS.some((p) => lower.includes(p));
+}
+
+/** True when the symbol's [line, endLine] intersects a range; no ranges = keep (D3 fallback). */
+function intersectsRanges(
+  s: { line: number | null; endLine: number | null },
+  ranges: Array<{ start: number; end: number }> | undefined,
+): boolean {
+  if (!ranges) return true;
+  if (s.line == null) return false;
+  const end = s.endLine ?? s.line;
+  return ranges.some((r) => s.line! <= r.end && end >= r.start);
 }
 
 /** Enclosing top-level (bare-name) symbol for a line, from persistent rows. */

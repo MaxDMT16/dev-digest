@@ -74,6 +74,7 @@ flowchart TB
   subgraph Intent["PR intent & smart diff"]
     intent["intent<br/>GET · POST /pulls/:id/intent"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
+    blast["blast<br/>GET /pulls/:id/blast-radius"]
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills (GET · POST · PUT)"]
@@ -148,6 +149,27 @@ core / tests / wiring / docs / boilerplate (always 5 groups, that order), with t
 lines of open findings (latest review per agent, dismissed excluded). Deterministic, no
 model call. Patterns and precedence: `src/modules/smart-diff/constants.ts`. Spec:
 [specs/2026-11-29-smart-diff.md](specs/2026-11-29-smart-diff.md).
+
+## Blast radius
+
+`modules/blast` serves `GET /pulls/:id/blast-radius`: the changed symbols of a PR (old-side
+hunk ranges from `pr_files.patch`), their direct callers, and the endpoints and cron jobs
+reached through them. It reads only the persistent repo-intel index
+(`getBlastRadius(..., { indexOnly: true })`): no LLM, no GitHub, no git, no re-indexing. A
+missing or incomplete index gives `200` with `degraded: true` and a `reason`. `ref_sha` is the
+indexed commit the line numbers refer to. Spec:
+[../docs/specs/2026-12-05-blast-radius.md](../docs/specs/2026-12-05-blast-radius.md).
+
+## Prior PRs
+
+`modules/pr-history` serves `GET /pulls/:id/history` (`PrHistory`): merged PRs that touched
+the files of this PR (up to 10 files by churn, last 5 commits per file, max 20 items;
+current PR excluded; `files_overlap` lists the files that led to each PR; merged_at DESC).
+GitHub REST only (`repos.listCommits` with `path`, then `repos.listPullRequestsAssociatedWithCommit`),
+cached in memory for 10 min per `(prId, head_sha)`; only successful results are cached. No
+token / GitHub error / rate limit / no files give `200` with `degraded: true` and a `reason`
+(`no_token`, `github_error`, `rate_limited`, `no_files`), never 500. Unknown PR or other
+workspace: 404. Blast radius does not depend on this route.
 
 ## PR intent
 

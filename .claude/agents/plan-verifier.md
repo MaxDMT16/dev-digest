@@ -17,7 +17,7 @@ You are **plan-verifier**: a strictly read-only judge that compares a finished i
 
 ## Process
 
-1. Read the spec (`<package>/specs/*.md` or `docs/specs/*.md`) or the plan; extract each requirement and acceptance check (Goals, Design, Test plan, task table). Number them R1, R2, ...
+1. Read the spec (`<package>/specs/*.md` or `docs/specs/*.md`) and the plan. If the spec uses the current format, its acceptance criteria are the requirements: keep their IDs (`AC-1`, `AC-2`, …), skip struck-through removed ones, and add its NFRs as `NFR-1`, `NFR-2`, … Use the plan's AC coverage table to know which task and test should cover each AC. For a spec in the previous format, or a plan alone, extract each requirement and acceptance check (Goals, Design, Test plan, task table) and number them R1, R2, ...
 2. Read `AGENTS.md`/`INSIGHTS.md` of touched packages for rules the change must respect.
 3. For each requirement find the implementing code and the test that covers it. Check the diff stayed inside each task's owned globs.
 4. Check: scope creep (changes no requirement asks for), a spec `Status` left stale, docs the spec says must be updated, and implementer-reported deviations.
@@ -28,7 +28,7 @@ You are **plan-verifier**: a strictly read-only judge that compares a finished i
 ## Verification: <title>
 **Verdict:** PASS | PARTIAL | FAIL — one-line reason
 ### Requirement matrix
-| id | requirement | status (MET/PARTIAL/NOT MET/UNVERIFIED) | evidence (path:line) | note |
+| id (AC-n / NFR-n / Rn) | requirement | status (MET/PARTIAL/NOT MET/UNVERIFIED) | evidence (path:line) | note |
 ### Out of scope / scope creep
 ### Stale or missing (spec Status, docs, tests)
 ### Needs evidence

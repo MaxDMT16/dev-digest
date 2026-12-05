@@ -20,7 +20,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 |-------|-------|-------|-----------|----------|
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
-| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
+| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion, Agent(researcher) | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
 | [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion | yes | After the spec exists; reviews requirements, asks questions, then plans (parallel waves or single-agent steps). Never writes specs |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
@@ -62,6 +62,8 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 - Interview mode is always on: asks via `AskUserQuestion` (recommended option first) about goals, boundaries, failure behaviour and untrusted inputs before drafting; deferred points stay as `[NEEDS CLARIFICATION]`.
 - Design analysis: for each screenshot it lists covered states, missing states, uncovered corner cases, cross-module interaction (as behaviour) and UX improvements, and puts them to you as questions or proposals; accepted ones become ACs.
 - Picks the folder: one package → its `specs/`; cross-package → one owner spec, others link to it.
+- Delegates every lookup (repo behaviour, prior specs, comparable products, standards) to `researcher`, several in parallel for independent questions. Spawning works only when it runs as the main session; as a subagent it falls back to its own `Read`/`Grep`/`Glob`.
+- Asks you to confirm before deciding that a change needs no spec.
 
 **Constraints:** writes only `<package>/specs/*.md`, `e2e/docs/specs/*.md`, `docs/specs/*.md` and the Index line of the folder's README (prompt-level limit, no hook); no Bash; no implementation detail in a spec; never sets `approved`/`implemented`.
 

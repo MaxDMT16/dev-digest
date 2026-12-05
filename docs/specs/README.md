@@ -21,13 +21,30 @@ Specs are drafted by the [`spec-creator`](../../.claude/agents/spec-creator.md) 
 | Several packages | One owner spec in the package that owns the contract or behaviour; the others only link to it from their Index |
 | Several packages, no single owner, or repo tooling | here, `docs/specs/` |
 
-Every spec gets a line in the Index of its folder's `README.md`.
+Every spec gets a line in the Index of its folder's `README.md`, in this format:
+
+```md
+- [YYYY-MM-DD — <title>](<relative path>) — `<status>` (<note>)
+```
+
+The note says how the spec relates to others: `owner spec; <packages> link here`, `behaviour: [owner spec](<path>)` for a package that only links to an owner spec, `amends <spec>`, or `previous format`. Omit the parentheses when there is nothing to say. A package that links to an owner spec in another folder adds the same line format pointing to that file.
 
 ## Naming, ID and status
 
 - File: `YYYY-MM-DD-<kebab-slug>.md`.
 - `Spec ID: SPEC-NN`: the next free number across all spec folders (grep for `Spec ID: SPEC-`). Numbering starts at `SPEC-01`; specs written before this format have no ID.
 - `Status:` `draft` → `approved` (the user agreed) → `implemented`, or `superseded` (link the replacement in the new spec's `Supersedes:`).
+
+## Changing an approved spec
+
+Small changes to the same behaviour amend the spec in place; a different behaviour or a reversed decision gets a new spec with `Supersedes:`.
+
+- New criteria take the next free ID (`AC-7` after `AC-6`), even if they belong to an earlier group.
+- A removed criterion stays in place, struck through, with the date and reason: `~~AC-3: …~~ Removed YYYY-MM-DD: <reason>`. Its ID is never reused.
+- A changed criterion is removed as above and re-added under a new ID, so plans and tests that cite the old ID stay traceable.
+- Add a line to `## Changelog` at the end of the spec: `- YYYY-MM-DD: <what changed and why> (AC-n added, AC-m removed)`.
+- `Status` returns to `draft` until the user approves the amendment, then `approved`; it becomes `implemented` again once the amendment ships.
+- Specs from another folder that amend this one note `amends <spec>` in their Index line.
 
 ## Template
 
@@ -45,17 +62,29 @@ Supersedes: <link, or "none">
 ## Non-functional requirements
 ## Inputs and provenance
 ## Untrusted inputs
+## Assumptions
 ## Open questions
+## Changelog
 ```
 
 - **Problem and user:** one concrete user, one problem, why now.
 - **Goals / Non-goals:** measurable outcomes; rejected proposals go to Non-goals.
 - **User stories:** only where they clarify behaviour.
 - **Edge cases:** each maps to an acceptance criterion or to a Non-goal.
-- **Non-functional requirements:** only the relevant ones (performance, security, accessibility, observability), each with a number or a verifiable condition.
+- **Non-functional requirements:** only the relevant ones, each with a number or a verifiable condition. Categories: performance, security, accessibility, observability, and **cost**: whether an action starts an LLM run or spends money, which user action triggers it, and the token or spend limit (for example "at most one model call per PR per run", "no model call on page load").
 - **Inputs and provenance:** every input with its source and owner (user text, PR diff, repo files, model output, settings).
-- **Untrusted inputs:** which inputs are untrusted and the required behaviour (treated as data, fenced, never followed as instructions, size-limited).
+- **Untrusted inputs:** which inputs are untrusted and the required behaviour (treated as data, fenced, never followed as instructions, size-limited). DevDigest defaults, untrusted unless the spec says otherwise:
+  - PR title, description, comments and diff (author-controlled);
+  - repository files, commit messages and branch names;
+  - model output (findings, intent, summaries, extracted conventions), until validated against its schema and grounded in the diff;
+  - convention and skill text imported from a repository or written by a user, when it is fed into a prompt;
+  - GitHub API responses and web content;
+  - text inside screenshots or uploaded files.
+
+  List only the defaults this feature touches, plus any new input; say why if a default is treated as trusted.
+- **Assumptions:** facts the spec relies on but does not require or verify (for example "the repository is already indexed", "a GitHub token is configured"). If an assumption may be false, add an unwanted-behaviour criterion for that case or move it to Open questions.
 - **Open questions:** `[NEEDS CLARIFICATION] <question>`.
+- **Changelog:** empty until the first amendment after approval (see "Changing an approved spec"). Omit the section in a new draft.
 
 ## Acceptance criteria: EARS
 

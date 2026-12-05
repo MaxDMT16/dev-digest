@@ -56,10 +56,11 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 
 - `researcher` — read-only repo/web research.
 - `spec-creator` — interviews you, analyses design screenshots, writes one English feature spec (what, not how; EARS acceptance criteria) into the right `specs/` folder. Writes only spec files and the specs index.
-- `implementation-planner` — read-only; reviews the requirements, asks clarifying questions, asks single- vs multi-agent, then returns an implementation plan (tasks, owned file globs and waves, or sequential steps). Does not write specs and executes nothing.
-- `implementer-backend` (`server/`, `reviewer-core/`, `mcp/`) and `implementer-ui` (`client/`) — implement one planned task each, in the current checkout; run in parallel only on disjoint globs.
-- Flow: `spec-creator` (medium+: spec = what) → user approves the spec → `implementation-planner` (plan = how) → user approves → implementers per wave (or one single-agent pass) → `/pr-self-review` → `/engineering-insights` (the main session writes `INSIGHTS.md`, not the implementers).
-- Skills are `@`-imported from `.claude/skills/*/SKILL.md` in each agent; never paste skill text into agent files. If an implementer's skill list changes, update `implementation-planner` too.
+- `implementation-planner` — reviews the requirements, asks clarifying questions, asks single- vs multi-agent, then saves the plan to `docs/plans/YYYY-MM-DD-<slug>-plan.md` (tasks, owned file globs and waves, or sequential steps, plus an Execution manifest of ready task briefs). Writes only that file (hook-enforced); does not write specs and executes nothing.
+- `implementer-backend` (`server/`, `reviewer-core/`, `mcp/`) and `implementer-ui` (`client/`) — implement one planned task each, including the tests for the ACs it covers, in the current checkout; run in parallel only on disjoint globs.
+- `plan-verifier` — read-only; runs once after implementation: requirement matrix plus the list of ACs without a test. `test-writer` writes only those missing tests (plus integration/e2e tasks the plan gives it).
+- Flow: `spec-creator` (medium+: spec = what) → user approves the spec → `implementation-planner` (plan = how) → user approves → new chat executes the saved plan: implementers per wave (or one single-agent pass) → `plan-verifier` → fixes → `test-writer` (gaps only) ∥ reviewers → `/pr-self-review` → `/engineering-insights` (the main session writes `INSIGHTS.md`, not the implementers).
+- Agents get skills through the `skills:` frontmatter (full text preloaded; keep it to the one or two always needed) or the Skill tool on demand. `@path` lines do **not** work in agent files (only in CLAUDE.md/AGENTS.md); never paste skill text into agent files. If an implementer's skill list changes, update `implementation-planner` too.
 
 ## Insights loop
 

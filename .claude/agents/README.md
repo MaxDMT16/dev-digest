@@ -5,14 +5,14 @@ Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines 
 ## Flow
 
 ```
-brainstorm → planner → implementer → (architecture-reviewer ∥ test-writer) → plan-verifier
+brainstorm → spec-creator → implementation-planner → implementer → (architecture-reviewer ∥ test-writer) → plan-verifier
 ```
 
-"implementer" is the pair `implementer-backend` / `implementer-ui`. After the chain: user approves the plan and the spec is saved before implementation (medium+), then `/pr-self-review` → `/engineering-insights`.
+"implementer" is the pair `implementer-backend` / `implementer-ui`. For medium+ changes the user approves the spec (what) from `spec-creator`, then the plan (how) from `implementation-planner`, before implementation; after the chain `/pr-self-review` → `/engineering-insights`.
 
 `researcher`, `security-reviewer` and `doc-writer` sit outside the chain and are invoked on demand.
 
-Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash) and `doc-writer` (Edit, Write) can change files. Path limits for `test-writer` and `doc-writer` are prompt-level, not enforced by a hook. Reviewers and `plan-verifier` have no Bash: the main session passes the diff in the prompt.
+Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash), `doc-writer` and `spec-creator` (Edit, Write) can change files. Path limits for `test-writer`, `doc-writer` and `spec-creator` (spec folders and the specs index only) are prompt-level, not enforced by a hook. Reviewers and `plan-verifier` have no Bash: the main session passes the diff in the prompt.
 
 ## Summary
 
@@ -20,7 +20,8 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 |-------|-------|-------|-----------|----------|
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
-| [`planner`](planner.md) | opus | Read, Grep, Glob, Skill | yes | Before any medium+ change; you need a task breakdown with parallel waves and a spec draft |
+| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
+| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion | yes | After the spec exists; reviews requirements, asks questions, then plans (parallel waves or single-agent steps). Never writes specs |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
 | [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash | no | Tests for finished behavior, in test paths only |
@@ -51,15 +52,36 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 ---
 
-## planner
+## spec-creator
 
-**When to use:** proactively, before any medium+ change: a new module/route/screen, a DB or contract change, or cross-package work. For small changes it returns a short form.
+**When to use:** before planning any medium+ change, once the request is known. Best run as the main session (`claude --agent spec-creator`) so interview questions and design screenshots reach it; as a subagent it may not see images and returns its questions instead.
 
-**Purpose:** turn a feature request into a structured Development Plan that the implementers can run in parallel without file conflicts.
+**Purpose:** write one feature spec that answers "what should the system do?", never "how". Output is English, follows the format in [`docs/specs/README.md`](../../docs/specs/README.md) (problem and user, goals/non-goals, user stories, EARS acceptance criteria `AC-n`, edge cases, NFRs, inputs and provenance, untrusted inputs, open questions).
 
-**Output (fixed headings):** size and risk triggers; context and goals; design; a task table (`id`, owner, owned file globs, `depends_on`, `skills_applied`, acceptance checks); waves; risks and rollback; test plan; open questions; whether a spec is needed (with a suggested path `<package>/specs/YYYY-MM-DD-<slug>.md`).
+**How it works:**
+- Interview mode is always on: asks via `AskUserQuestion` (recommended option first) about goals, boundaries, failure behaviour and untrusted inputs before drafting; deferred points stay as `[NEEDS CLARIFICATION]`.
+- Design analysis: for each screenshot it lists covered states, missing states, uncovered corner cases, cross-module interaction (as behaviour) and UX improvements, and puts them to you as questions or proposals; accepted ones become ACs.
+- Picks the folder: one package → its `specs/`; cross-package → one owner spec, others link to it.
 
-**Constraints:** no write tools (the main session saves the plan or spec); cannot ask the user questions, so unresolved items go to Open questions; every repo claim cites `path:line`; never reads `.env*`. Tasks in one wave must have disjoint file globs. Shared contracts go in the first wave.
+**Constraints:** writes only `<package>/specs/*.md`, `e2e/docs/specs/*.md`, `docs/specs/*.md` and the Index line of the folder's README (prompt-level limit, no hook); no Bash; no implementation detail in a spec; never sets `approved`/`implemented`.
+
+---
+
+## implementation-planner
+
+**When to use:** proactively, before implementing a medium+ change, once requirements exist (ideally the spec from `spec-creator`). For small changes it returns a short plan.
+
+**Purpose:** review the requirements, resolve doubts with the user, recommend improvements, and turn the result into an implementation plan. It does not write specs and does not execute the plan.
+
+**How it works:**
+- **Requirements review** first: clarity, testability, contradictions, gaps against the repo (verified in code), missing non-goals/NFRs, hidden risk. Verdict `READY` / `READY WITH ASSUMPTIONS` / `BLOCKED`, numbered findings and recommendations.
+- **Interview:** asks 1–4 questions via `AskUserQuestion` about anything unclear that changes the plan. It never asks what Grep/Read can answer.
+- **Execution mode:** always asks whether to run **multi-agent** (implementers in parallel waves) or **single agent** (one sequential pass), with a recommendation. The plan shape follows the answer.
+- If a medium+ change has no spec, it reports "spec missing" and recommends `spec-creator`; it never drafts one.
+
+**Output (fixed headings):** size, risk triggers and spec status; requirements review; execution mode; context and goals; design; tasks (`id`, owner, owned file globs, `depends_on`, `skills_applied`, acceptance checks) plus waves, or ordered steps with a check each; risks and rollback; test plan; open questions.
+
+**Constraints:** no write, shell or agent tools, so it cannot execute anything (the main session carries out the approved plan); every repo claim cites `path:line`; never reads `.env*`. In multi-agent mode, tasks in one wave have disjoint file globs and shared contracts go in the first wave.
 
 **Sources it references:**
 - Skills, imported with `@` from `../skills/*/SKILL.md`:
@@ -128,7 +150,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 ## Maintaining agents
 
 - Skills are `@`-imported from `.claude/skills/*/SKILL.md`. Never paste skill text into an agent file.
-- If an implementer's skill list changes, update `planner` too.
+- If an implementer's skill list changes, update `implementation-planner` too.
 - Don't edit `.claude/skills/*` or `skills-lock.json` to fit a feature; they are vendored.
 - The main session, not the implementers, records lessons in `INSIGHTS.md` (via `/engineering-insights`).
 

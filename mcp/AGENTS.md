@@ -56,8 +56,8 @@ Env: `DEVDIGEST_API_URL` (default `http://127.0.0.1:3001`), `DEVDIGEST_MCP_LOG_L
 - `package-lock.json`: only via `npm install` / `npm ci`. Don't mix in pnpm/yarn.
 
 ## Specs & docs
-**Spec first** for any change that is medium+ in size OR risk: write `specs/YYYY-MM-DD-<slug>.md` from the template in [specs/README.md](specs/README.md), link it from that README, and get the user's OK before coding. Update its `Status` when done. Skip for small/low-risk work (typo, copy, single-file bugfix, test-only, rename/refactor without behaviour change).
-- Medium+ size: new tool, new port method, ≳3 files or ≳150 changed lines, new dependency.
+Spec rule, format and EARS: root [AGENTS.md](../AGENTS.md) ("Specs") and [../docs/specs/README.md](../docs/specs/README.md). This package's specs go in `specs/`, indexed in [specs/README.md](specs/README.md).
+- Medium+ size (adds to the root default): new tool, new port method.
 - Medium+ risk (any one): tool names, descriptions or schemas (public contract); anything that starts LLM runs or spends money; the port whitelist; untrusted-content handling; transport or SDK change.
 
 **Docs:** [docs/README.md](docs/README.md) (best practices, ADRs). Current spec: [specs/2026-12-04-devdigest-mcp-server.md](specs/2026-12-04-devdigest-mcp-server.md).

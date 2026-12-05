@@ -29,8 +29,8 @@ Prefer the hermetic runner: flows 02/04/05 assume the seeded demo repo is the **
 - `node_modules/`.
 
 ## Specs & docs
-**Spec first** for any change that is medium+ in size OR risk — write `docs/specs/YYYY-MM-DD-<slug>.md` from the template in [docs/specs/README.md](docs/specs/README.md), link it from that README, and get the user's OK before coding. Update its `Status` when done. Skip for small/low-risk work (typo, copy, single flow tweak, selector fix).
-- Medium+ size: new flow or several flows at once, runner rewrite, new CI job, ≳3 files or ≳150 changed lines.
+Spec rule, format and EARS: root [AGENTS.md](../AGENTS.md) ("Specs") and [../docs/specs/README.md](../docs/specs/README.md). This package's specs go in `docs/specs/`, indexed in [docs/specs/README.md](docs/specs/README.md). Also skip a single flow tweak or a selector fix.
+- Medium+ size (adds to the root default): new flow or several flows at once, runner rewrite, new CI job.
 - Medium+ risk (any one is enough): `run.ts` / `lib/assert.ts`; seed data assumptions (flows assume the demo repo is the only repo); `scripts/e2e.sh` ports or teardown; changing the hermetic stack; CI workflow `e2e-web.yml`.
 - `specs/` here means executable flows, not design specs — design specs always go in `docs/specs/`.
 
@@ -38,6 +38,6 @@ Prefer the hermetic runner: flows 02/04/05 assume the seeded demo repo is the **
 
 ## Read when
 - adding or changing a flow, or debugging the runner → [README.md](README.md)
-- before a medium+ change → [docs/specs/README.md](docs/specs/README.md) (template); runbooks, reports, coverage map → [docs/README.md](docs/README.md)
+- before a medium+ change → [docs/specs/README.md](docs/specs/README.md) (index and package hints); runbooks, reports, coverage map → [docs/README.md](docs/README.md)
 - starting non-trivial work here, or after hitting a surprising gotcha → [INSIGHTS.md](INSIGHTS.md) (lessons for this package; filled automatically, may be empty)
 - CI behavior (`e2e-web.yml`) → [../TESTING.md](../TESTING.md)

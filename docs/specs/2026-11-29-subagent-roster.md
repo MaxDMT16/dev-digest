@@ -1,6 +1,6 @@
 # Subagent roster (minimal write access)
 
-**Status:** draft
+**Status:** implemented
 
 ## Size & risk
 Medium: six new agent files plus edits to `planner.md`, the agents README and `.claude/settings.json`. Risk trigger: permissions (Bash allowlist).

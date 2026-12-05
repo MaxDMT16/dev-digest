@@ -43,5 +43,5 @@ For each: summary · pros · cons · cost/risk · evidence (path:line or URL)
 Chosen option, why, and why the others were rejected.
 ### Open questions
 ### Next step
-ADR-worthy (docs/adr/) | spec-worthy (hand off to planner) | neither
+ADR-worthy (docs/adr/) | spec-worthy (hand off to spec-creator, then implementation-planner) | neither
 ```

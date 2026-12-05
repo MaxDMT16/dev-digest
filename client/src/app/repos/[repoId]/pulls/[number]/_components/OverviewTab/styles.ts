@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
 export const s = {
+  columns: { display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" } satisfies CSSProperties,
+  intentCol: { flex: "1 1 420px", minWidth: 0 } satisfies CSSProperties,
   descriptionBox: {
     border: "1px solid var(--border)",
     borderRadius: 8,

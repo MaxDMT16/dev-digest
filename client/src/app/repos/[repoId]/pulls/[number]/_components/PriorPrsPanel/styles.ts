@@ -1,0 +1,35 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  root: { borderTop: "1px solid var(--border)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: 0,
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    color: "var(--text-primary)",
+    fontSize: 13.5,
+    fontWeight: 600,
+    textAlign: "left",
+  } satisfies CSSProperties,
+  title: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+  item: { display: "flex", flexDirection: "column", gap: 4, fontSize: 13.5 } satisfies CSSProperties,
+  link: { color: "var(--accent-text)", textDecoration: "none", fontWeight: 500 } satisfies CSSProperties,
+  meta: { color: "var(--text-secondary)" } satisfies CSSProperties,
+  tags: { display: "flex", flexWrap: "wrap", gap: 4 } satisfies CSSProperties,
+  tag: {
+    fontFamily: "var(--font-mono, monospace)",
+    fontSize: 11.5,
+    padding: "1px 6px",
+    borderRadius: 4,
+    border: "1px solid var(--border)",
+    color: "var(--text-secondary)",
+    background: "var(--bg-subtle, transparent)",
+  } satisfies CSSProperties,
+  muted: { fontSize: 13.5, color: "var(--text-secondary)" } satisfies CSSProperties,
+} as const;

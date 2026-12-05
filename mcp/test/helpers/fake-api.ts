@@ -18,6 +18,7 @@
 import type { DevDigestApi } from '../../src/ports/devdigest-api.js';
 import type {
   AgentInfo,
+  BlastRadiusData,
   ConventionsData,
   PullRef,
   RepoRef,
@@ -35,6 +36,8 @@ export interface FakeData {
   runsScript?: (prId: string, call: number) => RunInfo[];
   reviews?: Record<string, ReviewRecord[]>;
   conventions?: Record<string, ConventionsData>;
+  /** Keyed by pr id. */
+  blast?: Record<string, BlastRadiusData>;
   startResult?: RunTarget[];
 }
 
@@ -120,5 +123,19 @@ export class FakeDevDigestApi implements DevDigestApi {
   async getConventions(repoId: string, _signal: AbortSignal): Promise<ConventionsData> {
     this.enter('getConventions', [repoId]);
     return this.data.conventions?.[repoId] ?? { scan: null, candidates: [] };
+  }
+
+  async getBlastRadius(prId: string, _signal: AbortSignal): Promise<BlastRadiusData> {
+    this.enter('getBlastRadius', [prId]);
+    return (
+      this.data.blast?.[prId] ?? {
+        changedSymbols: [],
+        downstream: [],
+        summary: '',
+        degraded: false,
+        reason: null,
+        refSha: null,
+      }
+    );
   }
 }

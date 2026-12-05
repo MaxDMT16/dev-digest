@@ -19,7 +19,6 @@ const catalogue: ToolError[] = [
   errors.apiValidation('validation_error', 'bad'),
   errors.apiServerError(500, 'internal_error', 'boom'),
   errors.contractMismatch('/repos'),
-  errors.notImplemented('get_blast_radius'),
   errors.invalidArguments('repo: required'),
   errors.internal(),
 ];
@@ -47,9 +46,7 @@ describe('error catalogue', () => {
       'DevDigest rate limit hit (10 review starts per minute). Retry in 60s.',
     );
     expect(errors.internal().message).toBe('Internal MCP error; see server stderr.');
-    expect(errors.notImplemented('get_blast_radius').message).toBe(
-      'get_blast_radius is not implemented yet (M4 homework). Use get_findings for review output meanwhile.',
-    );
+    expect(errors.rateLimited(null, 'generic').message).toBe('DevDigest rate limit hit. Retry in 60s.');
   });
 
   it('caps listed names and the run error', () => {

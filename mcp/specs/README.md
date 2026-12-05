@@ -10,3 +10,4 @@ Feature and contract specifications for this package, written **before** the cod
 ## Index
 
 - [2026-12-04 — DevDigest MCP server: stdio, 5 tools, thin API client](2026-12-04-devdigest-mcp-server.md) — `approved` (owner spec)
+- [2026-12-05 — get_blast_radius implemented (9th port method)](../../docs/specs/2026-12-05-blast-radius.md) — `implemented` (amends 2026-12-04-devdigest-mcp-server.md)

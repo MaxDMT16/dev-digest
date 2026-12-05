@@ -87,16 +87,7 @@ describe('list_agents', () => {
   });
 });
 
-describe('get_blast_radius (stub)', () => {
-  it('always fails with not_implemented and calls no API', async () => {
-    const api = new FakeDevDigestApi();
-    const out = await getBlastRadius.run({ repo: 'acme/payments-api', pr: 482 }, makeCtx(api).ctx);
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    expect(out.error.code).toBe('not_implemented');
-    expect(out.error.message).toContain('get_findings');
-    expect(api.calls).toHaveLength(0);
-  });
+describe('get_blast_radius input', () => {
   it('validates repo format', async () => {
     const out = await getBlastRadius.run({ repo: 'nope', pr: 1 }, makeCtx(new FakeDevDigestApi()).ctx);
     expect(out.ok).toBe(false);

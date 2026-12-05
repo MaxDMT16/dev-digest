@@ -12,7 +12,7 @@ Design and decisions: [specs/2026-12-04-devdigest-mcp-server.md](specs/2026-12-0
 | `run_agent_on_pr` | Run one agent on a PR and wait for the review (verdict, summary, counts, findings). Starts a paid LLM run | **no** |
 | `get_findings` | Verdict and findings of reviews already completed on a PR (free, instant) | yes |
 | `get_conventions` | Coding conventions extracted for a repo (rule, category, status, evidence) | yes |
-| `get_blast_radius` | Stub: always returns a "not implemented" error (M4 homework) | yes |
+| `get_blast_radius` | Impact map of a PR from the existing code index: changed symbols, direct callers (file:line), affected HTTP endpoints and cron jobs; `degraded=true` + `reason` when the index is incomplete (resync the repo in the DevDigest UI). Free, never re-indexes | yes |
 
 Repos are `owner/name` and must already be added in DevDigest; PRs are GitHub numbers.
 
@@ -76,7 +76,7 @@ npm run test:smoke        # stdio smoke against a fake API
 
 - **"DevDigest API not reachable"**: the API is down. Run `./scripts/dev.sh` (or set `DEVDIGEST_API_URL`).
 - **"rejected host" (403 forbidden_host)**: use `http://127.0.0.1:3001`, or add the hostname to `API_ALLOWED_HOSTS` in the server env.
-- **429 / "rate limit"**: review starts are limited to 10 per minute; wait the `retry-after` seconds shown.
+- **429 / "rate limit"**: starting reviews is limited to 10 per minute (other calls may also be rate limited); wait the `retry-after` seconds shown.
 - **"Repository ... is not added" / "PR #N not found"**: add the repo in the web app; PRs sync from GitHub, so check the number and that a GitHub token is set in Settings.
 - **Review failed**: often a missing provider key in DevDigest Settings.
 - **Tools missing in Claude Code**: `mcp/dist` is not built (`cd mcp && npm run build`), the project server was not approved, or Claude Code was not started in the repo root.

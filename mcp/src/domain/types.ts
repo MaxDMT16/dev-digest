@@ -100,6 +100,39 @@ export interface ConventionsData {
   candidates: ConventionRecord[];
 }
 
+export interface BlastCaller {
+  name: string;
+  file: string;
+  line: number;
+}
+
+export interface BlastChangedSymbol {
+  name: string;
+  file: string;
+  kind: string;
+}
+
+export interface BlastDownstream {
+  symbol: string;
+  file: string | null;
+  kind: string | null;
+  /** Real number of direct callers (may exceed `callers.length`, which the server caps). */
+  callersTotal: number;
+  callers: BlastCaller[];
+  endpointsAffected: string[];
+  cronsAffected: string[];
+}
+
+export interface BlastRadiusData {
+  changedSymbols: BlastChangedSymbol[];
+  downstream: BlastDownstream[];
+  summary: string;
+  degraded: boolean;
+  reason: string | null;
+  /** Commit the line numbers refer to (the indexed commit). */
+  refSha: string | null;
+}
+
 // ---- Output building blocks shared by tools (Zod: also used in outputSchema) ----
 
 export const SeverityCountsSchema = z.object({

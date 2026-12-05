@@ -2,7 +2,7 @@
    All hooks build on `apiFetch`. Errors are normalized to ApiError so the
    error-UX taxonomy (toast/inline/full-screen) can branch on status. */
 
-import type { SmartDiff } from "@devdigest/shared";
+import type { BlastRadius, PrHistory, SmartDiff } from "@devdigest/shared";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001";
@@ -75,4 +75,8 @@ export const api = {
   del: <T>(path: string) => apiFetch<T>(path, { method: "DELETE" }),
   /** GET /pulls/:id/smart-diff — files grouped by role with review findings attached. */
   getSmartDiff: (prId: string) => apiFetch<SmartDiff>(`/pulls/${prId}/smart-diff`),
+  /** GET /pulls/:id/blast-radius — changed symbols + downstream callers/endpoints/crons. */
+  getBlastRadius: (prId: string) => apiFetch<BlastRadius>(`/pulls/${prId}/blast-radius`),
+  /** GET /pulls/:id/history — merged PRs that touched the same files (degrades instead of failing). */
+  getPrHistory: (prId: string) => apiFetch<PrHistory>(`/pulls/${prId}/history`),
 };

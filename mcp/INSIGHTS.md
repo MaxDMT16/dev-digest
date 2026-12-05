@@ -26,9 +26,12 @@
 - **`./scripts/dev.sh --help` prints `sed -n '2,Np'` of the header comment.** Adding a flag line without bumping `N` silently truncates the help.
 - **macOS BSD `sed` rejects a pattern with a Unicode en-dash** (`unterminated substitute pattern`). Use the Edit tool for text containing `–`.
 - **`waitForRun` calls `onProgress` after every poll that still sees the run running, including the first at 0 s.** A progress test expects `[0s, 3s, …]`. With `FakeClock`, `clock.onSleep = () => ctl.abort()` is the reliable way to test abort inside the loop (exactly one `listRuns` call).
+- `tools-list.snapshot.json` must be regenerated with `npm run build && npx vitest run test/smoke -u`: `-u` does not rebuild, so without `build` the snapshot reflects a stale `dist/`. After regenerating, the diff should touch only the changed tool.
+- When a shared error needs context only the tool has (PR number, repo), the adapter raises a generic same-code error (`errors.prGone()`, code `pr_not_found`, for a 404 on `GET /pulls/:id/blast-radius`) and the tool catches it and re-throws `errors.prNotFound(number, repo)`. The default 429 text is generic now; the "10 review starts" wording is used only for `startReview` through `RequestSpec.rateLimitScope`.
 
 ## Session Notes
 - **2026-12-04 — MCP server built (spec `specs/2026-12-04-devdigest-mcp-server.md`).** Waves: T0 spec + agent defs → T1 core ‖ T5 docs/dev.sh/CI → T2 ‖ T3 ‖ T4 tools → T6 stdio smoke. 117 unit + 11 smoke tests green; no changes in `server/`, `client/`, `reviewer-core/`, `e2e/`. Subagents that skipped Step 0 (read INSIGHTS/AGENTS) produced nothing wrong here, but the brief should name the files explicitly.
+- 2026-12-05: `get_blast_radius` implemented (9th port method `getBlastRadius`, spec amended in `mcp/specs/2026-12-04-devdigest-mcp-server.md`). `errors.notImplemented` and the `not_implemented` code were removed. The tool builds its own `next` (the default of `fitToBudget` talks about findings): truncation note, resync advice when `degraded`, and a pointer to `get_findings`. `./scripts/mcp.sh` passes (125 unit, 11 smoke).
 
 ## Open Questions
 - **Claude Code's `MCP_TOOL_TIMEOUT` default is unverified.** `run_agent_on_pr` waits up to 600 s by default; if the client timeout is shorter, lower the default (`DEFAULT_WAIT_SECONDS` in `src/constants.ts`) and the spec.

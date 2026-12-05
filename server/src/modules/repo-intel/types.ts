@@ -58,6 +58,21 @@ export interface BlastChangedSymbol {
   file: string;
   name: string;
   kind: string;
+  /** 1-based declaration range (persistent index only). */
+  line?: number;
+  endLine?: number;
+}
+
+/** Options for `getBlastRadius`. Without `indexOnly` the legacy path is kept. */
+export interface BlastOptions {
+  /** Read ONLY the persistent index: no codeIndex / clone / git / parsing. */
+  indexOnly?: boolean;
+  /**
+   * Old-side changed line ranges per file. A file with an entry keeps only the
+   * symbols whose [line, endLine] intersects a range; a file without an entry
+   * keeps all of its symbols.
+   */
+  changedRanges?: Record<string, Array<{ start: number; end: number }>>;
 }
 
 export interface BlastCallerRow {
@@ -65,6 +80,8 @@ export interface BlastCallerRow {
   symbol: string;
   /** Which changed symbol this caller reaches. */
   viaSymbol: string;
+  /** File declaring `viaSymbol` (= the changed file it is attributed to). */
+  viaFile?: string;
   /** 1-based line of the reference (representative; for the BlastRadius view). */
   line: number;
   /** file_rank.rank of the caller file (0 in the degraded/ripgrep path). */
@@ -82,6 +99,10 @@ export interface BlastResult {
    * Present on the persistent (non-degraded) path; absent otherwise.
    */
   factsByFile?: Record<string, { endpoints: string[]; crons: string[] }>;
+  /** `last_indexed_sha` the data was read at (indexOnly path only). */
+  indexedSha?: string;
+  /** Callers of the hop-1 callers (depth 2), self-file rows dropped. */
+  secondHop?: Array<{ viaFile: string; viaSymbol: string; file: string; line: number }>;
   degraded?: boolean;
   reason?: DegradedReason;
 }
@@ -144,7 +165,11 @@ export interface RepoIntel {
   getIndexState(repoId: string): Promise<IndexState>;
 
   // --- Reads --------------------------------------------------------------
-  getBlastRadius(repoId: string, changedFiles: string[]): Promise<BlastResult>;
+  getBlastRadius(
+    repoId: string,
+    changedFiles: string[],
+    opts?: BlastOptions,
+  ): Promise<BlastResult>;
   getRepoMap(repoId: string, tokenBudget?: number): Promise<RepoMapResult>;
   getFileRank(repoId: string, paths: string[]): Promise<FileRankRow[]>;
   getSymbolsInFiles(repoId: string, paths: string[]): Promise<SymbolRow[]>;

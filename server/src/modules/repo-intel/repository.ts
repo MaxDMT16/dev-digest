@@ -14,6 +14,7 @@
  * facade keeps returning degraded — never throws.
  */
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { MAX_BLAST_CALLER_ROWS } from './constants.js';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import { clampIndexedName } from '../../db/schema/context.js';
@@ -126,7 +127,10 @@ export interface FullSymbolRow {
 export interface ResolvedCallerRow {
   fromPath: string;
   toSymbol: string;
+  /** File that declares `toSymbol` (resolved `decl_file`). */
+  declFile: string;
   line: number;
+  /** `file_rank.rank` of the caller file; 0 when the file has no rank row. */
   rank: number;
 }
 
@@ -499,22 +503,31 @@ export class RepoIntelRepository {
       .where(and(eq(t.symbols.repoId, repoId), inArray(t.symbols.path, paths)));
   }
 
-  /** Resolved cross-file callers of symbols declared in `declFiles`. */
+  /**
+   * Resolved callers of symbols declared in `declFiles`. LEFT JOIN `file_rank`
+   * (a caller without a rank row still counts, rank 0). Raw rows are capped at
+   * `limit` (MAX_BLAST_CALLER_ROWS): when reached, any total derived from them
+   * is a lower bound. Rows are the cross product declFiles x names; the
+   * caller must filter on (declFile, toSymbol).
+   */
   async getResolvedCallers(
     repoId: string,
     declFiles: string[],
     names: string[],
+    limit: number = MAX_BLAST_CALLER_ROWS,
   ): Promise<ResolvedCallerRow[]> {
     if (declFiles.length === 0 || names.length === 0) return [];
-    return this.db
+    const rank = sql<number>`coalesce(${t.fileRank.rank}, 0)`;
+    const rows = await this.db
       .select({
         fromPath: t.references.fromPath,
         toSymbol: t.references.toSymbol,
+        declFile: t.references.declFile,
         line: t.references.line,
-        rank: t.fileRank.rank,
+        rank,
       })
       .from(t.references)
-      .innerJoin(
+      .leftJoin(
         t.fileRank,
         and(
           eq(t.fileRank.repoId, t.references.repoId),
@@ -527,7 +540,17 @@ export class RepoIntelRepository {
           inArray(t.references.declFile, declFiles),
           inArray(t.references.toSymbol, names),
         ),
-      );
+      )
+      .orderBy(
+        desc(rank),
+        asc(t.references.fromPath),
+        asc(t.references.line),
+        asc(t.references.toSymbol),
+      )
+      .limit(limit);
+    return rows.flatMap((r) =>
+      r.declFile === null ? [] : [{ ...r, declFile: r.declFile, rank: Number(r.rank) }],
+    );
   }
 
   /** Per-file facts (endpoints/crons) for the given files. */

@@ -140,6 +140,14 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A merged PR that touched a given path (Prior PRs / PR history). */
+export interface PathPullRequest {
+  number: number;
+  title: string;
+  author: string;
+  mergedAt: string | null;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +170,15 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /**
+   * Merged PRs that touched `path`: the latest `opts.maxCommits` commits on the path,
+   * each mapped to its associated PRs; merged only, deduped by number.
+   */
+  listMergedPullsForPath(
+    repo: RepoRef,
+    path: string,
+    opts: { maxCommits: number },
+  ): Promise<PathPullRequest[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

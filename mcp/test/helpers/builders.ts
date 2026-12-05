@@ -4,6 +4,7 @@
  */
 import type {
   AgentInfo,
+  BlastRadiusData,
   ConventionRecord,
   FindingRecord,
   PullRef,
@@ -82,5 +83,28 @@ export const makeConvention = (o: Partial<ConventionRecord> = {}): ConventionRec
   evidencePath: 'src/index.ts',
   evidenceStartLine: 1,
   evidenceEndLine: 5,
+  ...o,
+});
+
+export const makeBlast = (o: Partial<BlastRadiusData> = {}): BlastRadiusData => ({
+  changedSymbols: [{ name: 'listUsers', file: 'src/users.ts', kind: 'function' }],
+  downstream: [
+    {
+      symbol: 'listUsers',
+      file: 'src/users.ts',
+      kind: 'function',
+      callersTotal: 2,
+      callers: [
+        { name: 'handler', file: 'src/server.ts', line: 14 },
+        { name: 'job', file: 'src/cron.ts', line: 7 },
+      ],
+      endpointsAffected: ['GET /api/users'],
+      cronsAffected: ['0 3 * * *'],
+    },
+  ],
+  summary: '1 changed symbol, 2 callers, 1 endpoint, 1 cron',
+  degraded: false,
+  reason: null,
+  refSha: 'abc1234',
   ...o,
 });

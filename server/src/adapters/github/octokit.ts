@@ -11,10 +11,25 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  PathPullRequest,
 } from '@devdigest/shared';
+import { RateLimitError } from '../../platform/errors.js';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
+
+/** Octokit rate-limit shapes: 429, or 403 with exhausted quota / "rate limit" message. */
+function isRateLimited(err: unknown): boolean {
+  const e = err as {
+    status?: number;
+    message?: string;
+    response?: { headers?: Record<string, string | number | undefined> };
+  };
+  if (e?.status === 429) return true;
+  if (e?.status !== 403) return false;
+  const remaining = e.response?.headers?.['x-ratelimit-remaining'];
+  return (remaining !== undefined && String(remaining) === '0') || /rate limit/i.test(e.message ?? '');
+}
 
 function mapStatus(state: string, merged: boolean | undefined): PrStatus {
   if (merged) return 'merged';
@@ -119,6 +134,58 @@ export class OctokitGitHubClient implements GitHubClient {
           };
         })(),
         TIMEOUT,
+      ),
+    );
+  }
+
+  async listMergedPullsForPath(
+    repo: RepoRef,
+    path: string,
+    opts: { maxCommits: number },
+  ): Promise<PathPullRequest[]> {
+    try {
+      return await this.fetchMergedPullsForPath(repo, path, opts);
+    } catch (err) {
+      // Keep SDK errors inside the adapter: callers see a domain error (no headers/token kept).
+      if (isRateLimited(err)) throw new RateLimitError('GitHub rate limit exceeded');
+      throw err;
+    }
+  }
+
+  private fetchMergedPullsForPath(
+    repo: RepoRef,
+    path: string,
+    opts: { maxCommits: number },
+  ): Promise<PathPullRequest[]> {
+    return withRetry(() =>
+      withTimeout(
+        (async () => {
+          const { data: commits } = await this.octokit.rest.repos.listCommits({
+            owner: repo.owner,
+            repo: repo.name,
+            path,
+            per_page: opts.maxCommits,
+          });
+          const byNumber = new Map<number, PathPullRequest>();
+          for (const c of commits.slice(0, opts.maxCommits)) {
+            const { data: pulls } = await this.octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: repo.owner,
+              repo: repo.name,
+              commit_sha: c.sha,
+            });
+            for (const pr of pulls) {
+              if (!pr.merged_at || byNumber.has(pr.number)) continue;
+              byNumber.set(pr.number, {
+                number: pr.number,
+                title: pr.title,
+                author: pr.user?.login ?? 'unknown',
+                mergedAt: pr.merged_at,
+              });
+            }
+          }
+          return [...byNumber.values()];
+        })(),
+        TIMEOUT * 2,
       ),
     );
   }

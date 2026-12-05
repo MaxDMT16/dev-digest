@@ -141,6 +141,63 @@ describe('HttpDevDigestApi: errors', () => {
     expect(err.meta['retryAfterSec']).toBe(60);
   });
 
+  it('429 on a non-review call does not mention review starts', async () => {
+    fake.route('GET', '/pulls/p1/blast-radius', { status: 429, headers: { 'retry-after': '5' }, body: 'slow' });
+    const err = (await catchError(makeApi().getBlastRadius('p1', signal))) as ToolError;
+    expect(err.code).toBe('rate_limited');
+    expect(err.message).not.toContain('review starts');
+    expect(err.message).toContain('Retry in 5s');
+  });
+
+  it('maps 404 on blast-radius to pr_not_found (not api_validation)', async () => {
+    fake.route('GET', '/pulls/p1/blast-radius', {
+      status: 404,
+      body: { error: { code: 'not_found', message: 'PR not found' } },
+    });
+    const err = (await catchError(makeApi().getBlastRadius('p1', signal))) as ToolError;
+    expect(err.code).toBe('pr_not_found');
+    expect(err.message).toContain('GitHub token');
+  });
+
+  it('maps a blast-radius body: defaults for optional fields, callers_total fallback', async () => {
+    fake.route('GET', '/pulls/p1/blast-radius', {
+      body: {
+        changed_symbols: [{ name: 'f', file: 'a.ts', kind: 'function', extra: 1 }],
+        downstream: [
+          {
+            symbol: 'f',
+            callers: [{ name: 'g', file: 'b.ts', line: 3 }],
+            endpoints_affected: ['GET /x'],
+            crons_affected: [],
+          },
+        ],
+        summary: 's',
+        degraded: true,
+        reason: 'index_partial',
+        ref_sha: 'abc',
+      },
+    });
+    const res = await makeApi().getBlastRadius('p1', signal);
+    expect(res).toEqual({
+      changedSymbols: [{ name: 'f', file: 'a.ts', kind: 'function' }],
+      downstream: [
+        {
+          symbol: 'f',
+          file: null,
+          kind: null,
+          callersTotal: 1,
+          callers: [{ name: 'g', file: 'b.ts', line: 3 }],
+          endpointsAffected: ['GET /x'],
+          cronsAffected: [],
+        },
+      ],
+      summary: 's',
+      degraded: true,
+      reason: 'index_partial',
+      refSha: 'abc',
+    });
+  });
+
   it('parses the error envelope: 403 forbidden_host', async () => {
     fake.route('GET', '/repos', { status: 403, body: { error: { code: 'forbidden_host', message: 'Host not allowed' } } });
     const err = (await catchError(makeApi().listRepos(signal))) as ToolError;
@@ -182,7 +239,7 @@ describe('HttpDevDigestApi: errors', () => {
 });
 
 describe('HttpDevDigestApi: whitelist', () => {
-  it('only ever issues the 8 allowed method+path pairs', async () => {
+  it('only ever issues the 9 allowed method+path pairs', async () => {
     fake.route('GET', '/repos', { body: [] });
     fake.route('GET', '/repos/r%2F1/pulls', { body: [] });
     fake.route('GET', '/agents', { body: [] });
@@ -191,6 +248,9 @@ describe('HttpDevDigestApi: whitelist', () => {
     fake.route('GET', '/pulls/p1/runs/active', { body: [] });
     fake.route('GET', '/pulls/p1/reviews', { body: [] });
     fake.route('GET', '/repos/r%2F1/conventions', { body: { scan: null, candidates: [] } });
+    fake.route('GET', '/pulls/p1/blast-radius', {
+      body: { changed_symbols: [], downstream: [], summary: 'none' },
+    });
 
     const api = makeApi();
     await api.listRepos(signal);
@@ -201,6 +261,7 @@ describe('HttpDevDigestApi: whitelist', () => {
     await api.listActiveRuns('p1', signal);
     await api.listReviews('p1', signal);
     await api.getConventions('r/1', signal);
+    await api.getBlastRadius('p1', signal);
 
     const seen = fake.requests.map((r) => `${r.method} ${r.path}`);
     expect(seen).toEqual([
@@ -212,6 +273,7 @@ describe('HttpDevDigestApi: whitelist', () => {
       'GET /pulls/p1/runs/active',
       'GET /pulls/p1/reviews',
       'GET /repos/r%2F1/conventions',
+      'GET /pulls/p1/blast-radius',
     ]);
     const allowed = [
       /^GET \/repos$/,
@@ -222,17 +284,18 @@ describe('HttpDevDigestApi: whitelist', () => {
       /^GET \/pulls\/[^/]+\/runs\/active$/,
       /^GET \/pulls\/[^/]+\/reviews$/,
       /^GET \/repos\/[^/]+\/conventions$/,
+      /^GET \/pulls\/[^/]+\/blast-radius$/,
     ];
     for (const s of seen) expect(allowed.some((re) => re.test(s))).toBe(true);
     for (const r of fake.requests) expect(r.headers['origin']).toBeUndefined();
   });
 
-  it('exposes exactly the 8 port methods (no generic request)', () => {
+  it('exposes exactly the 9 port methods (no generic request)', () => {
     const proto = Object.getOwnPropertyNames(HttpDevDigestApi.prototype).filter(
       (n) => n !== 'constructor' && !n.startsWith('map') && n !== 'request',
     );
     expect(proto.sort()).toEqual(
-      ['getConventions', 'listActiveRuns', 'listAgents', 'listPulls', 'listRepos', 'listReviews', 'listRuns', 'startReview'].sort(),
+      ['getBlastRadius', 'getConventions', 'listActiveRuns', 'listAgents', 'listPulls', 'listRepos', 'listReviews', 'listRuns', 'startReview'].sort(),
     );
   });
 });

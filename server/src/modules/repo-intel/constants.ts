@@ -30,6 +30,13 @@ export const EXCLUDED_DIRS = [
 export const MAX_CALLERS_PER_SYMBOL = 20;
 
 /**
+ * Safety LIMIT on RAW caller rows read per blast query (not a per-symbol cap;
+ * that is applied later in modules/blast). When the limit is reached the
+ * consumer's `callers_total` is only a lower bound.
+ */
+export const MAX_BLAST_CALLER_ROWS = 5000;
+
+/**
  * [T1] Bumped whenever the AST extractor or symbol schema changes. A mismatch
  * with `repo_index_state.indexer_version` forces a full reindex.
  *

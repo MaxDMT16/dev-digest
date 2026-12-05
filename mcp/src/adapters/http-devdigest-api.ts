@@ -5,6 +5,7 @@ import {
   SeveritySchema,
   VerdictSchema,
   type AgentInfo,
+  type BlastRadiusData,
   type ConventionRecord,
   type ConventionsData,
   type PullRef,
@@ -118,6 +119,30 @@ const WireConventions = z.looseObject({
   candidates: z.array(WireConvention),
 });
 
+/**
+ * GET /pulls/:id/blast-radius: server/src/vendor/shared/contracts/brief.ts:44-86 (ChangedSymbol .. BlastRadius)
+ * (ChangedSymbol / BlastCaller / DownstreamImpact / BlastRadius). Optional fields
+ * (`file`, `kind`, `callers_total`, `degraded`, `reason`, `ref_sha`) are tolerated absent.
+ */
+const WireBlast = z.looseObject({
+  changed_symbols: z.array(z.looseObject({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.looseObject({
+      symbol: z.string(),
+      file: z.string().nullish(),
+      kind: z.string().nullish(),
+      callers_total: z.number().int().nullish(),
+      callers: z.array(z.looseObject({ name: z.string(), file: z.string(), line: z.number().int() })),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  summary: z.string(),
+  degraded: z.boolean().nullish(),
+  reason: z.string().nullish(),
+  ref_sha: z.string().nullish(),
+});
+
 /** Error envelope: server/src/app.ts:164-180 and contracts/platform.ts:309 (ApiErrorBody). */
 const WireErrorEnvelope = z.looseObject({
   error: z.looseObject({ code: z.string(), message: z.string() }),
@@ -142,6 +167,10 @@ interface RequestSpec<S extends z.ZodType> {
   signal: AbortSignal;
   body?: Record<string, unknown>;
   timeoutMs: number;
+  /** Which rate limit a 429 on this call refers to (default: generic). */
+  rateLimitScope?: 'review_starts' | 'generic';
+  /** HTTP 404 on this call means the PR is unknown. */
+  notFoundIsPr?: boolean;
 }
 
 export class HttpDevDigestApi implements DevDigestApi {
@@ -209,6 +238,7 @@ export class HttpDevDigestApi implements DevDigestApi {
       signal,
       body: { agentId },
       timeoutMs: this.timeoutMs,
+      rateLimitScope: 'review_starts',
     });
     return res.runs.map((r) => ({ runId: r.run_id, agentId: r.agent_id, agentName: r.agent_name }));
   }
@@ -306,6 +336,33 @@ export class HttpDevDigestApi implements DevDigestApi {
     };
   }
 
+  async getBlastRadius(prId: string, signal: AbortSignal): Promise<BlastRadiusData> {
+    const res = await this.request({
+      method: 'GET',
+      path: `/pulls/${encodeURIComponent(prId)}/blast-radius`,
+      schema: WireBlast,
+      signal,
+      timeoutMs: this.timeoutMs,
+      notFoundIsPr: true,
+    });
+    return {
+      changedSymbols: res.changed_symbols.map((c) => ({ name: c.name, file: c.file, kind: c.kind })),
+      downstream: res.downstream.map((d) => ({
+        symbol: d.symbol,
+        file: d.file ?? null,
+        kind: d.kind ?? null,
+        callersTotal: d.callers_total ?? d.callers.length,
+        callers: d.callers.map((c) => ({ name: c.name, file: c.file, line: c.line })),
+        endpointsAffected: d.endpoints_affected,
+        cronsAffected: d.crons_affected,
+      })),
+      summary: res.summary,
+      degraded: res.degraded ?? false,
+      reason: res.reason ?? null,
+      refSha: res.ref_sha ?? null,
+    };
+  }
+
   // ---- internals ----
 
   private async request<S extends z.ZodType>(spec: RequestSpec<S>): Promise<z.output<S>> {
@@ -337,7 +394,7 @@ export class HttpDevDigestApi implements DevDigestApi {
       throw this.mapTransportError(err, spec, timeoutSignal);
     }
 
-    if (!res.ok) throw this.mapHttpError(res, text);
+    if (!res.ok) throw this.mapHttpError(res, text, spec);
 
     let json: unknown;
     try {
@@ -363,7 +420,7 @@ export class HttpDevDigestApi implements DevDigestApi {
     return errors.apiUnreachable(this.baseUrl);
   }
 
-  private mapHttpError(res: Response, text: string): ToolError {
+  private mapHttpError(res: Response, text: string, spec: RequestSpec<z.ZodType>): ToolError {
     let code = 'http_error';
     let message = text.slice(0, 300) || res.statusText;
     try {
@@ -378,7 +435,10 @@ export class HttpDevDigestApi implements DevDigestApi {
 
     if (res.status === 429) {
       const raw = Number(res.headers.get('retry-after'));
-      return errors.rateLimited(Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : null);
+      return errors.rateLimited(Number.isFinite(raw) && raw > 0 ? Math.ceil(raw) : null, spec.rateLimitScope ?? 'generic');
+    }
+    if (res.status === 404 && spec.notFoundIsPr) {
+      return errors.prGone();
     }
     if (res.status === 403 && code === 'forbidden_host') return errors.forbiddenHost(new URL(this.baseUrl).host);
     if (res.status >= 500) return errors.apiServerError(res.status, code, message);

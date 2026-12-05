@@ -11,7 +11,7 @@ Onion layout, dependency direction points inward (see the spec for the full tabl
 | Ring | Files in `src/` | May import |
 |---|---|---|
 | Domain | `domain/*` (types, format, resolve, errors), `constants.ts` | `zod`, domain |
-| Port | `ports/devdigest-api.ts` (`DevDigestApi`, whitelist of 8 methods), `ports/logger.ts`, `ports/clock.ts` | domain |
+| Port | `ports/devdigest-api.ts` (`DevDigestApi`, whitelist of 9 methods), `ports/logger.ts`, `ports/clock.ts` | domain |
 | Application | `tools/*.ts` (shared argument schemas in `tools/args.ts`), `app/wait.ts` | domain, port. No SDK, `fetch`, `process.env` |
 | Infrastructure | `adapters/http-devdigest-api.ts`, `adapters/stderr-logger.ts`, `adapters/system-clock.ts` | domain, port, `node:*` |
 | Presentation | `mcp/server.ts` (the only SDK user besides `index.ts`) | application, domain |
@@ -36,7 +36,7 @@ Env: `DEVDIGEST_API_URL` (default `http://127.0.0.1:3001`), `DEVDIGEST_MCP_LOG_L
 ## Conventions (non-negotiable)
 - **stdout is MCP only.** Never `console.log` or write anything else to stdout; all logs go to stderr (`adapters/stderr-logger.ts`). Never log headers, env values or secrets.
 - **Boundaries** (enforced by `npm run check:boundaries`): `@modelcontextprotocol` only in `src/mcp/server.ts` and `src/index.ts`; `fetch(` only in `src/adapters/`; `process.env` only in `src/config.ts`; `src/tools`, `src/domain`, `src/app` never import `adapters/` or `mcp/`.
-- **The port is the authority limit.** Only the 8 whitelisted `DevDigestApi` methods exist; no generic `request()`. Adding a method needs a spec update and a whitelist test.
+- **The port is the authority limit.** Only the 9 whitelisted `DevDigestApi` methods exist; no generic `request()`. Adding a method needs a spec update and a whitelist test.
 - **Never send an `Origin` header** to the API (the API answers 403).
 - **Contract mirrors.** Response schemas in `adapters/` are loose copies of server contracts, each commented with its source (`server/src/vendor/shared/contracts/*:line`). **Changing a server contract mirrored here (platform, review-api, findings, trace, knowledge, brief) requires checking `mcp/`.**
 - Tool names are a public contract: snake_case, stable, registered in a fixed order; changing a name or schema is a breaking change (the smoke snapshot must be updated deliberately).

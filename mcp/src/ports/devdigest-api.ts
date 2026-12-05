@@ -1,5 +1,6 @@
 import type {
   AgentInfo,
+  BlastRadiusData,
   ConventionsData,
   PullRef,
   RepoRef,
@@ -10,7 +11,7 @@ import type {
 
 /**
  * Port to the DevDigest HTTP API. This interface IS the authority limit of the MCP
- * server: exactly these 8 operations exist, there is deliberately no generic
+ * server: exactly these 9 operations exist, there is deliberately no generic
  * `request()`. Every method takes the caller's abort signal; implementations map HTTP,
  * network and contract failures to `ToolError` (see domain/errors.ts).
  */
@@ -31,4 +32,6 @@ export interface DevDigestApi {
   listReviews(prId: string, signal: AbortSignal): Promise<ReviewRecord[]>;
   /** GET /repos/:repoId/conventions */
   getConventions(repoId: string, signal: AbortSignal): Promise<ConventionsData>;
+  /** GET /pulls/:prId/blast-radius (reads the existing code index; HTTP 404 -> pr_not_found). */
+  getBlastRadius(prId: string, signal: AbortSignal): Promise<BlastRadiusData>;
 }

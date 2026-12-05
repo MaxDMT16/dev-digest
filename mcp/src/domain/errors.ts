@@ -20,7 +20,6 @@ export type ToolErrorCode =
   | 'api_validation'
   | 'api_server_error'
   | 'contract_mismatch'
-  | 'not_implemented'
   | 'invalid_arguments'
   | 'internal';
 
@@ -86,6 +85,13 @@ export const errors = {
       `PR #${pr} not found for ${repo}.`,
       'DevDigest syncs open and recently closed PRs from GitHub: check the number and that a GitHub token is set in DevDigest Settings, then retry.',
     ),
+  /** A 404 from the API for a PR id we just resolved; tools may re-throw `prNotFound` with names. */
+  prGone: () =>
+    new ToolError(
+      'pr_not_found',
+      'PR not found in DevDigest.',
+      'DevDigest syncs open and recently closed PRs from GitHub: check the number and that a GitHub token is set in DevDigest Settings, then retry.',
+    ),
   agentNotFound: (agent: string, names: readonly string[]) =>
     new ToolError('agent_not_found', `Agent '${agent}' not found;`, `call list_agents (available: ${list(names)}).`),
   agentAmbiguous: (agent: string, matches: readonly { id: string; name: string }[]) =>
@@ -112,11 +118,14 @@ export const errors = {
       `Run ${runId} no longer exists (deleted in DevDigest).`,
       'Start a new one with run_agent_on_pr.',
     ),
-  rateLimited: (retryAfterSec: number | null) => {
+  /** `scope: 'review_starts'` (default) names the review-start limit; `'generic'` does not. */
+  rateLimited: (retryAfterSec: number | null, scope: 'review_starts' | 'generic' = 'review_starts') => {
     const sec = retryAfterSec ?? RATE_LIMIT_FALLBACK_SEC;
     return new ToolError(
       'rate_limited',
-      'DevDigest rate limit hit (10 review starts per minute).',
+      scope === 'review_starts'
+        ? 'DevDigest rate limit hit (10 review starts per minute).'
+        : 'DevDigest rate limit hit.',
       `Retry in ${sec}s.`,
       { retryAfterSec: sec },
     );
@@ -138,12 +147,6 @@ export const errors = {
       'contract_mismatch',
       `Unexpected response from DevDigest ${path}; mcp/ may be out of date with the API.`,
       'Rebuild mcp from the same commit as server/.',
-    ),
-  notImplemented: (tool: string, note = 'M4 homework') =>
-    new ToolError(
-      'not_implemented',
-      `${tool} is not implemented yet (${note}).`,
-      'Use get_findings for review output meanwhile.',
     ),
   invalidArguments: (details: string) =>
     new ToolError('invalid_arguments', `Invalid arguments: ${details}.`, 'Fix the arguments and call the tool again.'),

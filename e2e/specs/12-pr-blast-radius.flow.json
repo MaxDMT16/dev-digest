@@ -1,0 +1,19 @@
+{
+  "name": "PR Overview tab shows the seeded Blast radius block",
+  "description": "From the seeded repo's PR list, click into PR #482 (the Overview tab is the default) and confirm the Blast radius block renders the seeded repo-intel index (server/src/db/seed-repo-intel.ts): changed symbols config and listUsers() (with 4 callers / 2 callers counts that only the panel produces), a caller as src/server.ts:14, the endpoints GET /api/users and POST /api/public/checkout (the latter via a hop-2 caller) and the cron 0 3 * * *. All reads hit the index only, so no LLM call happens; this flow never clicks Resync (the seeded repo has no clone). It uses wait --text only and no clicks below the fold, and it does not assert uppercase SectionLabel text (innerText is capitalised). Assumes a freshly-seeded DB where acme/payments-api (PR #482) is the first repo; run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "seeded PR title row is visible" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["wait", "--text", "listUsers()"], "label": "changed symbol listUsers renders in the Blast radius block" },
+    { "cmd": ["wait", "--text", "2 callers"], "label": "listUsers caller count renders" },
+    { "cmd": ["wait", "--text", "4 callers"], "label": "config caller count renders" },
+    { "cmd": ["wait", "--text", "src/server.ts:14"], "label": "caller location renders as file:line" },
+    { "cmd": ["wait", "--text", "GET /api/users"], "label": "direct endpoint renders" },
+    { "cmd": ["wait", "--text", "POST /api/public/checkout"], "label": "hop-2 endpoint renders" },
+    { "cmd": ["wait", "--text", "0 3 * * *"], "label": "cron schedule renders" }
+  ]
+}

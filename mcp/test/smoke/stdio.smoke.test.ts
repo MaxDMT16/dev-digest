@@ -58,6 +58,7 @@ const ALLOWED = [
   /^GET \/pulls\/[^/]+\/runs\/active$/,
   /^GET \/pulls\/[^/]+\/reviews$/,
   /^POST \/pulls\/[^/]+\/review$/,
+  /^GET \/pulls\/[^/]+\/blast-radius$/,
 ];
 
 function parseText(result: { content: Array<{ type: string; text?: string }> }): unknown {
@@ -109,6 +110,24 @@ describe('devdigest-mcp over stdio (built dist)', () => {
     });
     fake.route('GET', `/pulls/${PULL.id}/reviews`, {
       body: [reviewFor('run-old', 'rev-old'), reviewFor('run-new', 'rev-new')],
+    });
+
+    fake.route('GET', `/pulls/${PULL.id}/blast-radius`, {
+      body: {
+        changed_symbols: [{ name: 'listUsers', file: 'src/users.ts', kind: 'function' }],
+        downstream: [
+          {
+            symbol: 'listUsers',
+            callers: [{ name: 'handler', file: 'src/server.ts', line: 14 }],
+            endpoints_affected: ['GET /api/users'],
+            crons_affected: [],
+            callers_total: 1,
+          },
+        ],
+        summary: '1 changed symbol, 1 caller, 1 endpoint',
+        degraded: false,
+        ref_sha: 'abc1234',
+      },
     });
 
     transport = new StdioClientTransport({
@@ -223,10 +242,18 @@ describe('devdigest-mcp over stdio (built dist)', () => {
     expect(progress.length).toBeGreaterThanOrEqual(1);
   }, 30_000);
 
-  it('get_blast_radius is a not_implemented error', async () => {
+  it('get_blast_radius returns the impact map', async () => {
     const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/payments-api', pr: 482 } });
-    expect(res.isError).toBe(true);
-    expect(JSON.stringify(res.content)).toContain('not implemented');
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toEqual(parseText(res));
+    expect(res.structuredContent).toMatchObject({
+      repo: 'acme/payments-api',
+      pr: 482,
+      ref_sha: 'abc1234',
+      degraded: false,
+      truncated: false,
+      downstream: [{ symbol: 'listUsers', callers_total: 1, endpoints_affected: ['GET /api/users'] }],
+    });
   }, 30_000);
 
   it('maps an unknown repo to an isError result with a next step', async () => {

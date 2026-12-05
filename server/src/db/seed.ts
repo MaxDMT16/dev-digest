@@ -11,6 +11,14 @@ import {
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
 import { SEED_CONVENTION_SCAN, SEED_CONVENTIONS } from './seed-conventions.js';
+import {
+  SEED_INDEX_STATE,
+  SEED_SYMBOLS,
+  SEED_REFERENCES,
+  SEED_FILE_FACTS,
+  SEED_FILE_RANK,
+} from './seed-repo-intel.js';
+import { INDEXER_VERSION } from '../modules/repo-intel/constants.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -35,6 +43,9 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * `clonePath: null`, so there's no real clone to extract from). This step
  * deliberately does NOT insert or link any skill/agent-skill row: it must
  * never change the skills count above (flow 08 asserts "3 of 12 enabled").
+ * Also seeds a hand-written repo-intel index (symbols, references with
+ * `declFile`, file facts/ranks, index state) for the same repo so the PR #482
+ * Blast Radius block has data (see ./seed-repo-intel.ts); it is idempotent.
  * Later milestones populate the remaining tables (memory, eval, …) once
  * their features are built — they start empty here.
  */
@@ -262,6 +273,50 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       headSha: null,
     })
     .onConflictDoNothing({ target: t.prIntent.prId });
+
+  // ---- repo-intel index for the Blast Radius demo (outside `if (!pr)`; idempotent) ----
+  await db
+    .insert(t.repoIndexState)
+    .values({
+      repoId,
+      lastIndexedSha: SEED_INDEX_STATE.lastIndexedSha,
+      indexerVersion: INDEXER_VERSION,
+      status: SEED_INDEX_STATE.status,
+      filesIndexed: SEED_SYMBOLS.length,
+      filesSkipped: 0,
+      stats: SEED_INDEX_STATE.stats,
+    })
+    .onConflictDoNothing({ target: t.repoIndexState.repoId });
+  await db
+    .insert(t.symbols)
+    .values(SEED_SYMBOLS.map((s) => ({ repoId, ...s })))
+    .onConflictDoNothing();
+  // `references` has no unique key: only insert when the repo has none yet.
+  const [existingRef] = await db
+    .select({ id: t.references.id })
+    .from(t.references)
+    .where(eq(t.references.repoId, repoId))
+    .limit(1);
+  if (!existingRef) {
+    await db.insert(t.references).values(SEED_REFERENCES.map((r) => ({ repoId, ...r })));
+  }
+  await db
+    .insert(t.fileFacts)
+    .values(SEED_FILE_FACTS.map((f) => ({ repoId, ...f })))
+    .onConflictDoNothing();
+  await db
+    .insert(t.fileRank)
+    .values(
+      SEED_FILE_RANK.map((r) => ({
+        repoId,
+        filePath: r.filePath,
+        pagerank: r.rank,
+        hotness: 0,
+        rank: r.rank,
+        percentile: r.percentile,
+      })),
+    )
+    .onConflictDoNothing();
 
   // ---- built-in agents (the five starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).

@@ -35,5 +35,17 @@
       "medium": "Medium confidence",
       "low": "Low confidence"
     }
+  },
+  "history": {
+    "title": "Prior PRs touching these files",
+    "loading": "Loading prior PRs…",
+    "error": "Couldn't load prior PRs.",
+    "merged": "merged {date}",
+    "degraded": {
+      "no_token": "Connect a GitHub token in Settings to see prior PRs for these files.",
+      "github_error": "GitHub is unavailable right now, so prior PRs could not be loaded.",
+      "rate_limited": "GitHub rate limit reached, so prior PRs could not be loaded. Try again later.",
+      "no_files": "This PR has no files to look up prior PRs for."
+    }
   }
 }

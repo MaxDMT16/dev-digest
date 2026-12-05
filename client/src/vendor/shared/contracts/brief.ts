@@ -55,11 +55,23 @@ export const BlastCaller = z.object({
 });
 export type BlastCaller = z.infer<typeof BlastCaller>;
 
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
 export const DownstreamImpact = z.object({
   symbol: z.string(),
   callers: z.array(BlastCaller),
   endpoints_affected: z.array(z.string()),
   crons_affected: z.array(z.string()),
+  file: z.string().optional(), // file that declares the symbol
+  kind: z.string().optional(),
+  callers_total: z.number().int().nonnegative().optional(), // count before per-symbol cap -> "+N more"
 });
 export type DownstreamImpact = z.infer<typeof DownstreamImpact>;
 
@@ -67,6 +79,9 @@ export const BlastRadius = z.object({
   changed_symbols: z.array(ChangedSymbol),
   downstream: z.array(DownstreamImpact),
   summary: z.string(),
+  degraded: z.boolean().optional(),
+  reason: BlastDegradedReason.nullish(),
+  ref_sha: z.string().nullish(), // last_indexed_sha, else head_sha
 });
 export type BlastRadius = z.infer<typeof BlastRadius>;
 
@@ -99,8 +114,13 @@ export const PrHistoryItem = z.object({
 });
 export type PrHistoryItem = z.infer<typeof PrHistoryItem>;
 
+export const PrHistoryDegradedReason = z.enum(['no_token', 'github_error', 'rate_limited', 'no_files']);
+export type PrHistoryDegradedReason = z.infer<typeof PrHistoryDegradedReason>;
+
 export const PrHistory = z.object({
   history: z.array(PrHistoryItem),
+  degraded: z.boolean().optional(),
+  reason: PrHistoryDegradedReason.nullish(),
 });
 export type PrHistory = z.infer<typeof PrHistory>;
 

@@ -38,7 +38,17 @@ touch the pipeline internals:
 - `getRepoMap(repoId)` → the cached repo skeleton (fed into the **review prompt**).
 - `getFileRank(repoId, files)` → importance percentile per changed file.
 - `getCallerSignatures(repoId, files, limit)` → callers of changed symbols.
-- `getBlastRadius(repoId, files)` → impacted symbols / callers (used by L04).
+- `getBlastRadius(repoId, files, opts?)` → impacted symbols / callers (used by L04).
+  With `opts.indexOnly` it reads ONLY Postgres (no `codeIndex`, clone, git or parsing):
+  flag off → `flag_off`; no state / empty `last_indexed_sha` → `no_data`; `failed` →
+  `index_failed`; `degraded` → its reason; `partial` → data + `index_partial`; `full` →
+  not degraded. Result carries `indexedSha`, per-symbol `line/endLine`, callers with
+  `viaFile` (attributed by `decl_file`, self-file rows dropped), `secondHop` (depth 2)
+  and `factsByFile` for hop 1 ∪ hop 2. `opts.changedRanges` keeps only symbols that
+  intersect the old-side ranges (a file without an entry keeps all). Callers come from a
+  LEFT JOIN on `file_rank` (rank 0 when missing) with a raw-row LIMIT
+  `MAX_BLAST_CALLER_ROWS` (hit → totals are a lower bound); the per-symbol cap belongs
+  to the consumer (`modules/blast`). Without `indexOnly` the legacy ripgrep fallback stays.
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
 

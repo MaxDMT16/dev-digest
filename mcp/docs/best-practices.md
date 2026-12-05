@@ -39,7 +39,7 @@ Sources: MCP specification (modelcontextprotocol.io, revisions 2025-11-25 and 20
 
 ## 7. Security
 - PR titles, finding text and convention rules are **untrusted** content that reaches another LLM: say so in `instructions` and in descriptions, return no raw diffs, prompts or traces, truncate.
-- The whitelisted port (`src/ports/devdigest-api.ts`, 8 methods, no generic `request()`) limits real powers regardless of what the model asks.
+- The whitelisted port (`src/ports/devdigest-api.ts`, 9 methods, no generic `request()`) limits real powers regardless of what the model asks.
 - No secrets in the package: no keys, no logging of headers or env. Provider and GitHub keys stay in the DevDigest server.
 - Never send `Origin` (the API's local-only guard rejects it); stdio only, no HTTP listener, so no Origin/DNS-rebinding surface on our side.
 - No token passthrough: the server does not forward client credentials to the API (there are none).

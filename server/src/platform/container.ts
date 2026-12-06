@@ -32,6 +32,9 @@ import { ProjectContextService } from '../modules/project-context/service.js';
 import type { ProjectContextResolver } from '../modules/project-context/types.js';
 import { readContainedFileResult } from './contained-read.js';
 import { directoryExists, walkMarkdownFiles } from './md-walk.js';
+import { BlastRepository } from '../modules/blast/repository.js';
+import { BlastService } from '../modules/blast/service.js';
+import type { BlastReader } from '../modules/blast/types.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -60,6 +63,8 @@ export interface ContainerOverrides {
   tokenizer?: Tokenizer;
   /** Project-context resolver (run assembly) — tests inject fakes. */
   projectContext?: ProjectContextResolver;
+  /** Blast radius reader (PR Brief) — tests inject fakes. */
+  blast?: BlastReader;
 }
 
 export class Container {
@@ -88,6 +93,7 @@ export class Container {
   private _tokenizer?: Tokenizer;
   private _priceBook?: PriceBook;
   private _projectContext?: ProjectContextResolver;
+  private _blast?: BlastReader;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -149,6 +155,16 @@ export class Container {
       now: () => new Date(),
     });
     return this._projectContext;
+  }
+
+  /** Blast radius of a stored PR (persistent index only); memoized, repo-intel looked up lazily. */
+  get blast(): BlastReader {
+    if (this.overrides.blast) return this.overrides.blast;
+    this._blast ??= new BlastService({
+      store: new BlastRepository(this.db),
+      repoIntel: { getBlastRadius: (...a) => this.repoIntel.getBlastRadius(...a) },
+    });
+    return this._blast;
   }
 
   /** Import-graph builder (dependency-cruiser). T3 indexer pipeline only. */

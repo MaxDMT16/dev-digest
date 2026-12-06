@@ -125,6 +125,68 @@ export class ProjectContextRepository implements ProjectContextStore {
     };
   }
 
+  /**
+   * Union for the PR Brief: agents with `enabled = true` (name, id order), each
+   * contributing its own paths then its enabled skills' paths (link order);
+   * first position of a path wins.
+   */
+  async pathsForEnabledAgents(workspaceId: string): Promise<string[]> {
+    const agents = await this.db
+      .select({ id: t.agents.id })
+      .from(t.agents)
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.enabled, true)))
+      .orderBy(asc(t.agents.name), asc(t.agents.id));
+    const agentIds = agents.map((a) => a.id);
+    if (agentIds.length === 0) return [];
+
+    const ownRows = await this.db
+      .select({ agentId: t.agentContextDocs.agentId, path: t.agentContextDocs.path })
+      .from(t.agentContextDocs)
+      .where(inArray(t.agentContextDocs.agentId, agentIds))
+      .orderBy(asc(t.agentContextDocs.position));
+    const own = new Map<string, string[]>();
+    for (const r of ownRows) own.set(r.agentId, [...(own.get(r.agentId) ?? []), r.path]);
+
+    const linkRows = await this.db
+      .select({ agentId: t.agentSkills.agentId, skillId: t.agentSkills.skillId })
+      .from(t.agentSkills)
+      .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
+      .where(
+        and(
+          inArray(t.agentSkills.agentId, agentIds),
+          eq(t.agentSkills.enabled, true),
+          eq(t.skills.enabled, true),
+          eq(t.skills.workspaceId, workspaceId),
+        ),
+      )
+      .orderBy(asc(t.agentSkills.order));
+    const links = new Map<string, string[]>();
+    for (const r of linkRows) links.set(r.agentId, [...(links.get(r.agentId) ?? []), r.skillId]);
+
+    const skillIds = [...new Set(linkRows.map((r) => r.skillId))];
+    const skillPaths = new Map<string, string[]>();
+    if (skillIds.length > 0) {
+      const skillRows = await this.db
+        .select({ skillId: t.skillContextDocs.skillId, path: t.skillContextDocs.path })
+        .from(t.skillContextDocs)
+        .where(inArray(t.skillContextDocs.skillId, skillIds))
+        .orderBy(asc(t.skillContextDocs.position));
+      for (const r of skillRows) skillPaths.set(r.skillId, [...(skillPaths.get(r.skillId) ?? []), r.path]);
+    }
+
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const id of agentIds) {
+      const paths = [...(own.get(id) ?? []), ...(links.get(id) ?? []).flatMap((s) => skillPaths.get(s) ?? [])];
+      for (const p of paths) {
+        if (seen.has(p)) continue;
+        seen.add(p);
+        out.push(p);
+      }
+    }
+    return out;
+  }
+
   /** Paths of one run: the agent's own, then each given skill's in the given order. */
   async pathsForRun(
     agentId: string,

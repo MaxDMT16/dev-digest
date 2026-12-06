@@ -45,6 +45,11 @@ export interface ProjectContextStore {
   setSkillPaths(skillId: string, paths: string[]): Promise<void>;
   workspaceUsage(workspaceId: string): Promise<WorkspaceUsage>;
   pathsForRun(agentId: string, skillIds: string[]): Promise<{ agentPaths: string[]; skillPaths: string[][] }>;
+  /**
+   * Ordered, deduplicated union of the documents of the workspace's ENABLED
+   * agents (own paths, then skills enabled on the link and globally, link order).
+   */
+  pathsForEnabledAgents(workspaceId: string): Promise<string[]>;
 }
 
 export interface ResolvedProjectDoc {
@@ -59,12 +64,20 @@ export interface ResolvedProjectContext {
   skipped: { path: string; reason: ProjectContextSkipReason }[];
 }
 
+/** Union of attached documents of all enabled agents; `attachedCount` = distinct attached paths. */
+export type ResolvedWorkspaceDocs = ResolvedProjectContext & { attachedCount: number };
+
 export interface ProjectContextResolver {
   resolveForRun(input: {
     agentId: string;
     skillIds: string[];
     clonePath: string | null;
   }): Promise<ResolvedProjectContext>;
+  resolveForWorkspace(input: {
+    workspaceId: string;
+    repoId: string;
+    maxTotalTokens: number;
+  }): Promise<ResolvedWorkspaceDocs>;
 }
 
 export type { ProjectDocType };

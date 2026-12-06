@@ -22,6 +22,8 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Append concrete lessons to the touched package's `INSIGHTS.md` (wrap-up + as you go) |
 | [agents-retro](agents-retro/SKILL.md) | Shared | Manual-only (`/agents-retro [sessionId] [--mermaid]`): retro of the subagents a session launched — spawn tree with nesting depth, tokens and USD per agent (prices fitted from `cost-state`), what worked and what to improve; reads structural transcript fields only |
 | [sdd-implement](sdd-implement/SKILL.md) | Shared | Manual-only (`/sdd-implement <spec> <plan> [--ui <img>...]`): runs the SDD flow after an approved spec + plan — implementers, plan-verifier, architecture review with fix iterations, `/pr-self-review` handoff, insights, PR to the fork |
+| [sdd-spec](sdd-spec/SKILL.md) | Shared | `/sdd-spec <request> [--ui <img>...]`: first step of the SDD flow. Runs in the main session: classifies size, researches through `researcher`, analyses screenshots, interviews you with `AskUserQuestion`, then hands the answers to the `spec-creator` agent, which only writes the spec |
+| [sdd-plan](sdd-plan/SKILL.md) | Shared | `/sdd-plan <spec>`: second step. Runs in the main session: reviews the spec, researches, asks the questions and multi-agent vs single-agent, then hands the decisions to the `implementation-planner` agent, which only writes the plan |
 
 ## What Are Skills?
 

@@ -10,7 +10,7 @@ A feature spec describes **one behaviour change** and answers **what** the syste
 
 A spec is as short as the complexity allows. A few pages is a guide, not a limit: if it grows, check whether it mixes several features or contains plan content.
 
-Specs are drafted by the [`spec-creator`](../../.claude/agents/spec-creator.md) agent and are written in **English**.
+Specs are drafted by the [`spec-creator`](../../.claude/agents/spec-creator.md) agent after the interview, which the main session runs through the [`/sdd-spec`](../../.claude/skills/sdd-spec/SKILL.md) skill, and are written in **English**.
 
 ## Where a spec goes
 

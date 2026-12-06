@@ -5,12 +5,12 @@ Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines 
 ## Flow
 
 ```
-brainstorm → spec-creator → implementation-planner → [new chat] implementer (waves) → plan-verifier → fixes → (test-writer, off by default) ∥ architecture-reviewer → fix iterations (max 3)
+brainstorm → /sdd-spec (interview) → spec-creator → /sdd-plan (interview) → implementation-planner → [new chat] implementer (waves) → plan-verifier → fixes → (test-writer, off by default) ∥ architecture-reviewer → fix iterations (max 3)
 ```
 
 Steps after the approved spec + plan are automated by the `/sdd-implement` skill ([`../skills/sdd-implement/SKILL.md`](../skills/sdd-implement/SKILL.md)): `test-writer` is skipped unless `--with-tests`; untested ACs go back to implementers; `plan-verifier` and `architecture-reviewer` run on Sonnet to save tokens.
 
-"implementer" is the pair `implementer-backend` / `implementer-ui`. For medium+ changes the user approves the spec (what) from `spec-creator`, then the plan (how) from `implementation-planner`, before implementation. The planner saves the plan to `docs/plans/`; a new chat executes it from the plan's Execution manifest. Implementers write the tests for the ACs their tasks cover. `plan-verifier` runs once, right after implementation: its matrix says what to finish, and its "AC without a test" list is the whole brief for `test-writer`, so tests are written for complete functionality and only where missing. After the chain: `/pr-self-review` (runs all tests) → `/engineering-insights`.
+"implementer" is the pair `implementer-backend` / `implementer-ui`. `spec-creator` and `implementation-planner` are **writers**: the interview (questions, design analysis, single- vs multi-agent) runs in the main session through the `/sdd-spec` and `/sdd-plan` skills ([`../skills/sdd-spec/SKILL.md`](../skills/sdd-spec/SKILL.md), [`../skills/sdd-plan/SKILL.md`](../skills/sdd-plan/SKILL.md)), because a subagent cannot use `AskUserQuestion`. For medium+ changes the user approves the spec (what) from `spec-creator`, then the plan (how) from `implementation-planner`, before implementation. The planner saves the plan to `docs/plans/`; a new chat executes it from the plan's Execution manifest. Implementers write the tests for the ACs their tasks cover. `plan-verifier` runs once, right after implementation: its matrix says what to finish, and its "AC without a test" list is the whole brief for `test-writer`, so tests are written for complete functionality and only where missing. After the chain: `/pr-self-review` (runs all tests) → `/engineering-insights`.
 
 `researcher`, `security-reviewer` and `doc-writer` sit outside the chain and are invoked on demand.
 
@@ -22,8 +22,8 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 |-------|-------|-------|-----------|----------|
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
-| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion, Agent(researcher) | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
-| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion, Agent(researcher), Write, Edit | no (`docs/plans/*.md` only, hook-enforced) | After the spec exists; reviews requirements, asks questions, then saves the plan with an Execution manifest (parallel waves or single-agent steps). Never writes specs |
+| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, Agent(researcher) | no (spec files only) | Via `/sdd-spec`, after the interview: writes the English spec of what to build (EARS ACs, edge cases) from the handed-over interview result |
+| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, Agent(researcher), Write, Edit | no (`docs/plans/*.md` only, hook-enforced) | Via `/sdd-plan`, after the interview: saves the plan with an Execution manifest (parallel waves or single-agent steps) from the handed-over decisions. Never writes specs |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
 | [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | no | After `plan-verifier`: only the ACs it lists as untested, plus integration/e2e tasks; test paths only |
@@ -56,16 +56,15 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 ## spec-creator
 
-**When to use:** before planning any medium+ change, once the request is known. Best run as the main session (`claude --agent spec-creator`) so interview questions and design screenshots reach it; as a subagent it may not see images and returns its questions instead.
+**When to use:** through `/sdd-spec`, before planning any medium+ change. The skill runs in the main session, does the research, the screenshot analysis and the interview, and then hands the complete answers to this agent. Do not start it directly for an interview: as a subagent it cannot ask questions (and may not see images), so without an Interview result it returns a `Needs clarification` block and stops. (Alternative: `claude --agent spec-creator` makes it the main session, but it no longer has `AskUserQuestion` in `tools`.)
 
 **Purpose:** write one feature spec that answers "what should the system do?", never "how". Output is English, follows the format in [`docs/specs/README.md`](../../docs/specs/README.md) (problem and user, goals/non-goals, user stories, EARS acceptance criteria `AC-n`, edge cases, NFRs, inputs and provenance, untrusted inputs, open questions).
 
 **How it works:**
-- Interview mode is always on: asks via `AskUserQuestion` (recommended option first) about goals, boundaries, failure behaviour and untrusted inputs before drafting; deferred points stay as `[NEEDS CLARIFICATION]`.
-- Design analysis: for each screenshot it lists covered states, missing states, uncovered corner cases, cross-module interaction (as behaviour) and UX improvements, and puts them to you as questions or proposals; accepted ones become ACs.
+- Input: an `Interview result` (request, classification, research digest, design-analysis outcomes, the user's answers, deferred points). The interview and the screenshot analysis (covered states, missing states, corner cases, cross-module interaction, UX improvements) are done by `/sdd-spec`.
+- Accepted design items become ACs, edge cases or NFRs; rejected ones Non-goals; undecided ones stay as `[NEEDS CLARIFICATION]`. A thin or missing hand-over returns a `Needs clarification` block; the skill asks you and continues the same agent with `SendMessage`.
 - Picks the folder: one package → its `specs/`; cross-package → one owner spec, others link to it.
-- Delegates every lookup (repo behaviour, prior specs, comparable products, standards) to `researcher`, several in parallel for independent questions. Spawning works only when it runs as the main session; as a subagent it falls back to its own `Read`/`Grep`/`Glob`.
-- Asks you to confirm before deciding that a change needs no spec.
+- The skill delegates the research to `researcher` agents before the interview; the agent uses the digest and delegates only remaining gaps (as a subagent it falls back to its own `Read`/`Grep`/`Glob`).
 
 **Constraints:** writes only `<package>/specs/*.md`, `e2e/docs/specs/*.md`, `docs/specs/*.md` and the Index line of the folder's README (prompt-level limit, no hook); no Bash; no implementation detail in a spec; never sets `approved`/`implemented`.
 
@@ -75,16 +74,16 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 **When to use:** proactively, before implementing a medium+ change, once requirements exist (ideally the spec from `spec-creator`). For small changes it returns a short plan.
 
-**Run it as the main session** (`claude --agent implementation-planner`): only then do `AskUserQuestion` and spawning `researcher` work. As a background subagent it has neither, so it falls back to its own `Read`/`Grep`/`Glob` and returns its questions as a `NEEDS CLARIFICATION` block.
+**Run it through `/sdd-plan`.** The skill runs in the main session (where `AskUserQuestion` and spawning `researcher` work), reviews the spec, asks you the questions and the multi-agent vs single-agent choice, then hands the decisions to this agent. As a subagent it has no `AskUserQuestion`: a missing decision returns a `NEEDS CLARIFICATION` block, and the skill continues the same agent with `SendMessage` instead of starting a new run.
 
 **Purpose:** review the requirements, resolve doubts with the user, recommend improvements, and turn the result into an implementation plan saved to `docs/plans/YYYY-MM-DD-<slug>-plan.md`, so a new chat can execute it. It does not write specs and does not execute the plan.
 
 **How it works:**
 - **Requirements review** first: clarity, testability, contradictions, gaps against the repo (verified in code), missing non-goals/NFRs, hidden risk. Verdict `READY` / `READY WITH ASSUMPTIONS` / `BLOCKED`, numbered findings and recommendations.
 - **Research:** delegates code and web lookups to `researcher` (sonnet, parallel, one question each) instead of sweeping the repo on opus; it reads only the docs it must read by name.
-- **Interview:** asks 1–4 questions via `AskUserQuestion` about anything unclear that changes the plan. It never asks what Grep/Read can answer.
-- **Execution mode:** always asks whether to run **multi-agent** (implementers in parallel waves) or **single agent** (one sequential pass), with a recommendation. The plan shape follows the answer.
-- If a medium+ change has no spec, it reports "spec missing" and recommends `spec-creator`; it never drafts one.
+- **Decisions:** the skill asks the clarifying questions (1–4 per round, recommended option first; never what Grep/Read can answer) and passes the answers in the `Interview result`.
+- **Execution mode:** chosen by you in `/sdd-plan` (**multi-agent** with parallel waves or **single agent**, with a recommendation) and passed in; the agent never picks it. The plan shape follows the answer.
+- If a medium+ change has no spec, it reports "spec missing" and recommends `/sdd-spec`; it never drafts one.
 
 **Output:** a plan file with fixed headings: size, risk triggers and spec status; requirements review; execution mode; context and goals; design; tasks (`id`, owner, owned file globs, `depends_on`, `covers`, `skills_applied`, acceptance checks) plus waves, or ordered steps with a check each; risks and rollback; test plan (AC tests belong to implementer tasks; `test-writer` only gets integration/e2e); open questions; **Execution manifest** (one ready brief per task with `test files` and `insights refs`, plus a wave status table). The final message gives the file path and a short summary.
 

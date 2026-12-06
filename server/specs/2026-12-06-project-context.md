@@ -75,7 +75,7 @@ Owner spec. The client (Project Context page, agent and skill Context tabs, trac
 
 ### Agent Context tab
 
-- AC-26: The system shall show a "Context" tab on the agent page, between the Skills and Evals tabs.
+- AC-26: The system shall show a "Context" tab on the agent page, after the Skills tab.
 - AC-27: WHEN the agent Context tab opens, the system shall list the selected repository's project documents. Each row has a checkbox, the file name, the folder path, a type badge and a Preview action. Attached documents come first, in attachment order, followed by the unattached ones in path order.
 - AC-28: The system shall show "N of M attached", where M is the number of documents listed for the selected repository and N is how many of them are attached to the agent.
 - AC-29: WHEN the user ticks a document, the system shall attach its relative path to the agent at the end of the order and save it, with no separate Save step.
@@ -147,8 +147,8 @@ Owner spec. The client (Project Context page, agent and skill Context tabs, trac
 | Run fails after the prompt was assembled | AC-58 |
 | Old traces with no context data | AC-63 |
 | Agent with no attachments | AC-55, AC-62 |
-| Same path attached to both the agent and one of its skills | Open question |
-| Same relative path in several clones or monorepo roots | Open question |
+| Same path attached to both the agent and one of its skills | AC-46, Decisions (included once) |
+| Same relative path in several clones or monorepo roots | AC-5, AC-37, Decisions (path is relative to the clone root) |
 
 ## Non-functional requirements
 
@@ -182,16 +182,22 @@ Owner spec. The client (Project Context page, agent and skill Context tabs, trac
 
 - Agents and skills belong to the workspace, while documents belong to a repository. The same attached path can resolve in one repository and be missing in another (AC-37, AC-50).
 - A repository's local clone exists and is reasonably current. It may be missing (AC-18, AC-54) or stale (Refresh in AC-15 shows only what is on disk).
-- The clone holds the repository's default branch, not the PR head, so a run reads documents as they are on the default branch (see Open questions).
+- The clone holds the repository's default branch, not the PR head, so a run reads documents as they are on the default branch (see Decisions).
 - The review engine already supports an untrusted project-context prompt section and an injection guard. This feature changes reviewer-core output only by filling that section, and server behaviour changes with it.
 - The repository has no top-level `insights/` folder, so the `insights` type may be empty there.
 
+## Decisions
+
+Resolved on 2026-12-06 with the user, from the former open questions.
+
+- **Ref:** documents are read from the files on disk in the clone (the default branch). There is no network call and no PR-head read.
+- **Stored path:** always relative to the clone root (AC-5). Search roots (AC-2) only filter which files are scanned.
+- **Limits (AC-52, AC-53):** 8,000 tokens per document, and a larger document is truncated with a visible marker, not skipped. 24,000 tokens in total. Tokens are estimated as `ceil(UTF-8 bytes / 4)` everywhere.
+- **List and preview limits (AC-8, AC-21):** 500 documents; 1 MB preview.
+- **Same path from the agent and a skill:** included once, at its first position (AC-46). It is counted once in the token estimate and in "Used by N agents".
+- **Repository change:** there is no per-repository attachment set. Beyond AC-25, AC-37 and AC-38 the Context tabs show nothing extra. For AC-25 the repository switcher keeps the user on the Project Context page of the new repository, for that page only.
+- **`INSIGHTS.md` outside `specs`/`docs`/`insights`:** not project documents, per AC-1. Recorded as a possible follow-up.
+
 ## Open questions
 
-- [NEEDS CLARIFICATION] Which ref are documents read from: the clone's default branch, which is what is on disk today, or the PR head, so that a PR that changes a spec is reviewed against its own version?
-- [NEEDS CLARIFICATION] When the same relative path exists in several places (several clones, or several roots of a monorepo, for example `server/specs/x.md` and `client/specs/x.md` under different search roots), is the stored path always relative to the clone root, or relative to a search root?
-- [NEEDS CLARIFICATION] What are the per-document and total project-context token limits (AC-52, AC-53)? When a document exceeds the per-document limit, is it truncated or skipped?
-- [NEEDS CLARIFICATION] What is the listing limit for the Project Context page and the Context tabs (AC-8), and the preview size limit (AC-21)?
-- [NEEDS CLARIFICATION] If the agent and one of its skills attach the same document, is it included once (at its first position) or twice? How do the counts and token estimates show it?
-- [NEEDS CLARIFICATION] When the selected repository changes, should the agent and skill Context tabs show anything beyond AC-25, AC-37 and AC-38, for example a per-repository attachment set?
-- [NEEDS CLARIFICATION] Do `INSIGHTS.md` files that sit outside `specs`/`docs`/`insights` folders (for example at a package root) count as project documents of type `insights`?
+None.

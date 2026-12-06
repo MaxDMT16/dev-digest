@@ -41,4 +41,30 @@ describe("brief hooks", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
     expect(qc.getQueryData<{ brief: { summary: string } }>(["brief", "pr-1", "h1"])?.brief.summary).toBe("S");
   });
+
+  it("a head change or tab-switch remount only ever GETs, never POSTs (AC-33)", async () => {
+    const { fetchMock, qc, wrapper } = setup();
+    const { result, rerender, unmount } = renderHook(({ sha }) => usePrBrief("pr-1", sha, true), {
+      wrapper,
+      initialProps: { sha: "h1" },
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    // new head sha = new key = one more GET
+    rerender({ sha: "h2" });
+    await waitFor(() => expect(qc.getQueryData(["brief", "pr-1", "h2"])).toBeDefined());
+
+    // tab switch: unmount and mount again
+    unmount();
+    const again = renderHook(() => usePrBrief("pr-1", "h2", true), { wrapper });
+    await waitFor(() => expect(again.result.current.isSuccess).toBe(true));
+
+    const calls = fetchMock.mock.calls;
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    for (const c of calls) {
+      expect(String(c[0])).toMatch(/\/pulls\/pr-1\/brief$/);
+      expect(c[1]?.method).toBeUndefined();
+    }
+    expect(calls.some((c) => c[1]?.method === "POST")).toBe(false);
+  });
 });

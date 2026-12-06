@@ -189,4 +189,87 @@ describe("PrBriefCard", () => {
     expect(alert.textContent).toContain("Risk Brief");
     expect(within(card).getByRole("button", { name: brief.card.retry })).toBeTruthy();
   });
+
+  it("while a refresh is pending the skeleton replaces the brief body and the refresh button is disabled (AC-5)", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    setup({
+      get: { brief: RECORD, stale: false },
+      post: async () => {
+        await gate;
+        return json({ brief: { ...RECORD, summary: "Fresh summary" }, stale: false });
+      },
+    });
+    const card = screen.getByRole("region", { name: brief.card.title });
+    await within(card).findByText(/Adds a limiter/);
+    const refresh = within(card).getByRole("button", { name: brief.card.refresh });
+    expect((refresh as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(refresh);
+
+    // The header stays rendered (brief is still known), so the button is present and disabled.
+    expect(await within(card).findByTestId("brief-loading")).toBeTruthy();
+    expect((within(card).getByRole("button", { name: brief.card.refresh }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).queryByText(/Adds a limiter/)).toBeNull();
+    expect(within(card).queryByText(brief.focus.title, { exact: false })).toBeNull();
+    expect(within(card).queryByRole("heading", { name: brief.risks.title })).toBeNull();
+    expect(within(card).queryByText("Secret-like value")).toBeNull();
+
+    release();
+    expect(await within(card).findByText("Fresh summary")).toBeTruthy();
+    expect(within(card).queryByTestId("brief-loading")).toBeNull();
+    expect((within(card).getByRole("button", { name: brief.card.refresh }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a risk file ref outside the PR diff does not navigate and shows the not-in-diff status beside that risk (AC-18)", async () => {
+    const rec: PrBriefRecord = {
+      ...RECORD,
+      risks: [
+        { kind: "security", title: "Ghost risk", explanation: "x", severity: "high", file_refs: ["src/missing.ts:3"] },
+        { kind: "perf", title: "Other risk", explanation: "y", severity: "low", file_refs: ["src/a.ts:20"] },
+      ],
+    };
+    const { onNavigateToFile } = setup({ get: { brief: rec, stale: false } });
+    const card = screen.getByRole("region", { name: brief.card.title });
+    await within(card).findByText("Ghost risk");
+    fireEvent.click(within(card).getByRole("button", { name: "src/missing.ts:3" }));
+    expect(onNavigateToFile).not.toHaveBeenCalled();
+    const status = within(card).getByRole("status");
+    expect(status.textContent).toBe("File not in this PR's diff");
+    // status sits in the same risk item as the ghost ref, not the other one
+    const item = within(card).getByText("Ghost risk").closest("li")!;
+    expect(within(item).getByRole("status")).toBe(status);
+
+    // a ref that IS in the diff navigates and clears the notice
+    fireEvent.click(within(card).getByRole("button", { name: "src/a.ts:20" }));
+    expect(onNavigateToFile).toHaveBeenLastCalledWith("src/a.ts", 20);
+  });
+
+  it("focus items, risk refs and the expand control are native type=button elements, focusable, and expand toggles aria-expanded (AC-20; Enter/Space activation is browser behaviour, not simulated)", async () => {
+    setup({ get: { brief: RECORD, stale: false } });
+    const card = screen.getByRole("region", { name: brief.card.title });
+    await within(card).findByText(/Adds a limiter/);
+
+    const controls = [
+      ...within(card).getAllByRole("button", { name: /new secret|caller of config/ }),
+      within(card).getByRole("button", { name: "src/config.ts:12" }),
+      within(card).getByRole("button", { name: "src/a.ts:20-30" }),
+      ...within(card).getAllByRole("button", { name: brief.risks.expand }),
+    ];
+    for (const el of controls) {
+      expect(el.tagName).toBe("BUTTON");
+      expect(el.getAttribute("type")).toBe("button");
+      expect((el as HTMLButtonElement).disabled).toBe(false);
+      expect(el.getAttribute("tabindex")).not.toBe("-1");
+      el.focus();
+      expect(document.activeElement).toBe(el);
+    }
+
+    const expand = within(card).getAllByRole("button", { name: brief.risks.expand })[0]!;
+    expect(expand.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(expand);
+    const collapse = within(card).getAllByRole("button", { name: brief.risks.collapse })[0]!;
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(collapse);
+    expect(within(card).getAllByRole("button", { name: brief.risks.expand })[0]!.getAttribute("aria-expanded")).toBe("false");
+  });
 });

@@ -8,10 +8,10 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, ErrorState, EmptyState, Icon, Skeleton } from "@devdigest/ui";
 import type { Agent } from "@devdigest/shared";
-import { useActiveRepo } from "../../../../../../../lib/repo-context";
-import { useToast } from "../../../../../../../lib/toast";
-import { useAgentContextDocs, useProjectDocs, useSetAgentContextDocs } from "../../../../../../../lib/hooks/project-context";
-import { formatTokenCount } from "../../../../../../../lib/format-usage";
+import { useActiveRepo } from "@/lib/repo-context";
+import { useToast } from "@/lib/toast";
+import { useAgentContextDocs, useProjectDocs, useSetAgentContextDocs } from "@/lib/hooks/project-context";
+import { formatTokenCount } from "@/lib/format-usage";
 import {
   attachedOfListed,
   attachedTokenTotal,
@@ -20,9 +20,9 @@ import {
   moveAttachment,
   moveAttachmentTo,
   toggleAttachment,
-} from "../../../../../../../lib/project-context";
-import { DocAttachmentList } from "../../../../../../../components/project-docs/DocAttachmentList";
-import { DocPreviewModal } from "../../../../../../../components/project-docs/DocPreviewModal";
+} from "@/lib/project-context";
+import { DocAttachmentList } from "@/components/project-docs/DocAttachmentList";
+import { DocPreviewModal } from "@/components/project-docs/DocPreviewModal";
 import { s } from "./styles";
 
 export function ContextTab({ agent }: { agent: Agent }) {

@@ -7,12 +7,12 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, ErrorState, Icon, Skeleton } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { useProjectDocs, useSetSkillContextDocs, useSkillContextDocs } from "../../../../../../lib/hooks/project-context";
-import { useActiveRepo } from "../../../../../../lib/repo-context";
-import { useToast } from "../../../../../../lib/toast";
-import { buildAttachmentRows, filterRowsByPath, toggleAttachment } from "../../../../../../lib/project-context";
-import { DocAttachmentList } from "../../../../../../components/project-docs/DocAttachmentList";
-import { DocPreviewModal } from "../../../../../../components/project-docs/DocPreviewModal";
+import { useProjectDocs, useSetSkillContextDocs, useSkillContextDocs } from "@/lib/hooks/project-context";
+import { useActiveRepo } from "@/lib/repo-context";
+import { useToast } from "@/lib/toast";
+import { buildAttachmentRows, filterRowsByPath, toggleAttachment } from "@/lib/project-context";
+import { DocAttachmentList } from "@/components/project-docs/DocAttachmentList";
+import { DocPreviewModal } from "@/components/project-docs/DocPreviewModal";
 import { s } from "./styles";
 
 export function ContextTab({ skill }: { skill: Skill }) {

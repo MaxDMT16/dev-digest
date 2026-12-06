@@ -71,7 +71,16 @@ export default function PRDetailPage() {
     else sp.set(key, val);
     router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
   };
-  const setTab = (t: string) => setParam("tab", t);
+  // Files-changed focus requested from the PR Brief (no URL change); cleared when leaving the diff tab.
+  const [focus, setFocus] = React.useState<{ path: string; line: number | null; seq: number } | null>(null);
+  const setTab = (t: string) => {
+    if (t !== "diff") setFocus(null);
+    setParam("tab", t);
+  };
+  const navigateToFile = (path: string, line: number | null) => {
+    setFocus({ path, line, seq: Date.now() });
+    setTab("diff");
+  };
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -147,6 +156,9 @@ export default function PRDetailPage() {
             prBody={pr.body}
             prHeadSha={pr.head_sha}
             detailReady={!detailFetching}
+            files={pr.files}
+            reviews={reviews}
+            onNavigateToFile={navigateToFile}
           />}
 
         {tab === "findings" && (
@@ -184,6 +196,7 @@ export default function PRDetailPage() {
             reviews={reviews}
             detailReady={!detailFetching}
             canComment={pr.status === "open"}
+            focus={focus}
           />
         )}
       </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import blast from "../../../../../../../../messages/en/blast.json";
@@ -34,6 +34,7 @@ function setup() {
           ref_sha: "abc",
         });
       }
+      if (String(url).includes("/brief")) return json({ brief: null, stale: false });
       return json({ message: "none" }, 404);
     }),
   );
@@ -48,6 +49,9 @@ function setup() {
           prBody="PR body text"
           prHeadSha="headsha"
           detailReady
+          files={[]}
+          reviews={[]}
+          onNavigateToFile={() => {}}
         />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -64,6 +68,14 @@ describe("OverviewTab", () => {
     expect(container.style.display).toBe("flex");
     expect(container.style.flexWrap).toBe(s.columns.flexWrap);
     expect(await screen.findByText("listUsers()")).toBeTruthy();
+  });
+
+  it("renders Intent and Blast radius inside the PR Brief section", async () => {
+    setup();
+    const card = await screen.findByRole("region", { name: brief.card.title });
+    expect(await within(card).findByText("Blast radius")).toBeTruthy();
+    expect(within(card).getByText(brief.block.intent)).toBeTruthy();
+    expect(await within(card).findByRole("button", { name: brief.card.generate })).toBeTruthy();
   });
 
   it("renders the description below the columns when the PR has a body", async () => {

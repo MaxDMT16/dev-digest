@@ -1,6 +1,6 @@
 ## Implementation Plan: Project Context (SPEC-01)
 
-Status: draft
+Status: implemented
 Spec: [server/specs/2026-12-06-project-context.md](../../server/specs/2026-12-06-project-context.md) (owner spec; client and reviewer-core link to it from their Indexes)
 
 **Size:** medium+ — **Risk triggers:** DB schema + drizzle-kit migration (2 new tables); new shared Zod contracts in both `vendor/shared` copies plus a new `RunTrace` field; new routes (6) and a new server module; review-run orchestration (`run-executor.ts`) and a `reviewer-core` prompt change; DI (new `Container` getter); file reads from untrusted clones (containment, size caps); untrusted Markdown rendered in the UI; vendored `client/src/vendor/ui/nav.ts` edit (approved exception); app-shell repo-switch behaviour; new client data hooks/query keys; i18n structure.

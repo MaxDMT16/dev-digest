@@ -10,4 +10,4 @@ Specs for this package. When a spec is needed: root [AGENTS.md](../../AGENTS.md)
 ## Index
 
 - [2026-11-29 — PR intent prompt section](2026-11-29-pr-intent-prompt-section.md) — `implemented` (owner: [server spec](../../server/specs/2026-11-29-intent-layer.md))
-- [2026-12-06 — Project Context](../../server/specs/2026-12-06-project-context.md) — `approved` (behaviour: [owner spec](../../server/specs/2026-12-06-project-context.md))
+- [2026-12-06 — Project Context](../../server/specs/2026-12-06-project-context.md) — `implemented` (behaviour: [owner spec](../../server/specs/2026-12-06-project-context.md))

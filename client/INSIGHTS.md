@@ -10,6 +10,9 @@
     - Run checks through the local binaries: `./node_modules/.bin/tsc --noEmit` and `./node_modules/.bin/vitest run`.
     - Before committing, check that `git diff --stat -- pnpm-lock.yaml` is empty. Restore with `git checkout -- pnpm-lock.yaml`.
 
+- `@testing-library/user-event` is NOT a client dependency (adding it rewrites `pnpm-lock.yaml`). Tests use `fireEvent` (typing = `fireEvent.change`, Escape = `fireEvent.keyDown(document, { key: "Escape" })`) and `waitFor`; importing `userEvent` fails both `tsc` and vitest.
+- A helper named for a count must be tested with the awkward row: `attachedOfListed` first counted attached paths that are missing from the listed docs, which broke "N of M attached" (AC-28). The agent tab had compensated locally, hiding the bug; verifier caught it. Fix the helper, not the call site.
+
 ## Codebase Patterns
 
 - All cost and token display goes through `src/lib/format-usage.ts`:
@@ -63,6 +66,11 @@
 - Chips for endpoints/crons are styled `<li>`/`span`, not vendored `Chip` (renders a `<button>` with no handler). ICU plural works in next-intl (`"{count, plural, one {# caller} other {# callers}}"`, see `prReview.json`).
 - On macOS `sed -i` needs `-i ''`; with a path containing `[...]` the missing argument gives a misleading "bad flag" error. In `vi.fn(async () => ...)` declare the parameter (`(_url: string)`) or `mock.calls[i][0]` fails typecheck with TS2493.
 
+- Project Context UI (spec `server/specs/2026-12-06-project-context.md`): shared pieces live in `src/components/project-docs/` (`DocTypeBadge`, `DocPreview`, `DocPreviewModal`, `DocAttachmentList`; reorder controls only when `reorderable`) and `src/lib/project-context.ts` + `src/lib/hooks/project-context.ts`. `messages/en/context.json` is split into `page`/`list`/`preview`/`agentTab`/`skillTab` (old unused keys removed). The spec sentences for AC-35/36/40 are asserted verbatim in tests: don't add words to them.
+- `nav.ts` approved exception #3 (WORKSPACE group, not SKILLS LAB): one item `{ key: "context", icon: "FileText", href: "/repos/:repoId/context", gKey: "x" }` and a `g x` `SHORTCUTS` row. `components/app-shell/nav-context.test.ts` guards it, `repoSwitchTarget` (`app-shell/helpers.ts`) keeps the user on `/repos/:new/context` when switching repo there.
+- Test quirks met here: vendored `Checkbox` has no name prop, so pass `label={<visually-hidden span>}` for `getByRole('checkbox', { name })`; `Tabs` from `@devdigest/ui` render plain `<button>`s (no `role="tab"`); `noUncheckedIndexedAccess` makes `mock.calls[0]` need `?.`; components using `useFormatter().dateTime` need `timeZone="UTC"` on `NextIntlClientProvider`; the trace drawer's "Prompt assembly" section is `defaultOpen={false}` (click its header before querying slot labels); `formatTokenCount(1500)` is `"1.5K"`; a tab that mounts data hooks forces its parent's tests (`AgentEditor.test.tsx`) to provide a QueryClient, stub `fetch` and pass the `context` messages.
+- Message imports in route-private tests need many `../` levels and no alias covers `messages/` (7 under `app/repos/[repoId]/<route>/_components/<Name>/`, 10 under `RunTraceDrawer/_components/TraceBody/`); count them or the import silently fails to resolve in `tsc`.
+
 ## Open Questions
 
 - Should `pnpm.overrides` move from `client/package.json` to a `pnpm-workspace.yaml` (or wherever pnpm 11 reads it) so installs stop rewriting the lockfile? This needs a maintainer decision, since CI's pnpm version may differ.
@@ -90,3 +98,4 @@
   - `getByDisplayValue` normalizes whitespace (collapses newlines to spaces) before comparing, so it can't verify a multi-line `<textarea>` value (e.g. `SkillFormFields`'s body field) against a string containing real `\n`s. Query the `<textarea>` element directly (`container.querySelector("textarea").value`) instead.
 - 2026-11-29: Intent panel on the PR Overview tab (`IntentPanel`, hooks in `lib/hooks/intent.ts`, `brief.json` `intent.*` keys). The server vendor copies of `brief`, `review-api` and `platform` must stay byte-identical to the client's; `trace.ts` only needs the same `PromptAssembly.intent` field (its comments already differed).
 - 2026-12-05: Blast Radius panel + Prior PRs (`client/specs` index → `docs/specs/2026-12-05-blast-radius.md`). `BlastRadiusPanel` (summary, tree, SVG graph, degraded notice with Resync), `PriorPrsPanel`, hooks `lib/hooks/{blast,pr-history}.ts`, `blast.json`/`brief.json` keys. `brief.ts` vendor copy kept identical to the server one; lockfile untouched (only local `tsc`/`vitest`). Review caught: `name()` missing in the tree (the plan asked for it, the first implementation rendered the bare name and the e2e flow was bent to match), "1 callers" without plural.
+- 2026-12-06: Project Context (page `/repos/:id/context`, agent and skill Context tabs, Specs read in the run trace drawer). Lockfile untouched (local `tsc`/`vitest` only). Known minor follow-up: deep relative imports (`../../../../../../../lib/project-context`) in the agent and skill `ContextTab` instead of `@/` aliases. Not done: e2e flow 13 (test-writer was off).

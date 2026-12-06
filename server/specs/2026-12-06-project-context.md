@@ -1,6 +1,6 @@
 # Spec: Project Context
 Spec ID: SPEC-01
-Status: approved
+Status: implemented
 Supersedes: none
 
 Owner spec. The client (Project Context page, agent and skill Context tabs, trace drawer) and reviewer-core (the `## Project context` prompt section) link here from their Indexes.

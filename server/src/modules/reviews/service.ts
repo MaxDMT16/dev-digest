@@ -35,6 +35,8 @@ export class ReviewService {
     this.agents = container.agentsRepo;
     this.executor = new ReviewRunExecutor(container, this.repo, this.agents, {
       get: (prId) => container.intentRepo.get(prId),
+    }, {
+      resolveForRun: (input) => container.projectContext.resolveForRun(input),
     });
   }
 

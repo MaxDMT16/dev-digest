@@ -8,6 +8,7 @@ import {
   type DiffAnnotation,
   type DiffAnnotationApi,
   type DiffCommentApi,
+  type DiffFocus,
 } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment, useFindingAction } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
@@ -29,6 +30,8 @@ interface DiffTabProps {
   detailReady: boolean;
   /** Inline commenting is offered only on open PRs (GitHub rejects otherwise). */
   canComment?: boolean;
+  /** Open this file (and line) from outside, e.g. the PR Brief. */
+  focus?: { path: string; line: number | null; seq: number } | null;
 }
 
 export function DiffTab({
@@ -40,8 +43,10 @@ export function DiffTab({
   reviews,
   detailReady,
   canComment,
+  focus,
 }: DiffTabProps) {
   const t = useTranslations("prReview");
+  const tBrief = useTranslations("brief");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
   const action = useFindingAction();
@@ -121,6 +126,17 @@ export function DiffTab({
     },
   };
 
+  const diffFocus: DiffFocus | null = React.useMemo(
+    () =>
+      focus
+        ? {
+            ...focus,
+            missingLineNotice: tBrief("focus.lineNotShown", { line: focus.line ?? 0, file: focus.path }),
+          }
+        : null,
+    [focus, tBrief],
+  );
+
   const smartMode = !originalOrder && !smart.isError;
   const loading = smartMode && !smart.data;
 
@@ -166,9 +182,10 @@ export function DiffTab({
           flagged={flagged}
           commenting={commenting}
           annotations={annotations}
+          focus={diffFocus}
         />
       ) : (
-        <DiffViewer files={files} commenting={commenting} annotations={annotations} />
+        <DiffViewer files={files} commenting={commenting} annotations={annotations} focus={diffFocus} />
       )}
     </section>
   );

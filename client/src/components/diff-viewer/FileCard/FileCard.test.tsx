@@ -1,9 +1,10 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { PrFile } from "@/lib/types";
 import type { DiffAnnotationApi } from "../annotations";
+import type { DiffFocus } from "../focus";
 import { FileCard } from "./FileCard";
 
 const messages = { shell: { diffViewer: { noDiffText: "No diff text available." } } };
@@ -60,5 +61,72 @@ describe("FileCard annotations", () => {
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByTestId("card-f1")).toBeNull();
     expect(container.querySelector('[style*="3px solid"]')).toBeNull();
+  });
+});
+
+describe("FileCard focus", () => {
+  const big = {
+    path: "src/big.ts",
+    additions: 300,
+    deletions: 0,
+    patch: "@@ -0,0 +10,5 @@\n+a\n+b\n+c\n+d\n+e",
+  } as unknown as PrFile;
+  const focus = (over: Partial<DiffFocus> = {}): DiffFocus => ({
+    path: "src/big.ts",
+    line: 12,
+    seq: 1,
+    missingLineNotice: "Line 12 is not shown",
+    ...over,
+  });
+  function withFocus(f: PrFile, fc: DiffFocus) {
+    const el = (x: DiffFocus) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <FileCard file={f} focus={x} />
+      </NextIntlClientProvider>
+    );
+    const r = render(el(fc));
+    return { ...r, again: (x: DiffFocus) => r.rerender(el(x)) };
+  }
+
+  it("opens a large file, focuses the header, highlights and scrolls to the line", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { container } = withFocus(big, focus());
+    const header = screen.getByText("src/big.ts").parentElement!;
+    expect(header).toHaveFocus();
+    const row = container.querySelector('[data-new-line="12"]');
+    expect(row).toHaveAttribute("data-focused", "true");
+    expect(container.querySelectorAll('[data-focused="true"]')).toHaveLength(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "center" });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows a notice and scrolls the card when the line is missing, there is no patch or no line", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const a = withFocus(big, focus({ line: 99 }));
+    expect(screen.getByRole("status")).toHaveTextContent("Line 12 is not shown");
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    a.unmount();
+
+    scroll.mockClear();
+    const b = withFocus({ ...big, patch: null } as unknown as PrFile, focus());
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    b.unmount();
+
+    scroll.mockClear();
+    withFocus(big, focus({ line: null }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+  });
+
+  it("re-applies on a new seq after a manual collapse", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const { again } = withFocus(big, focus());
+    fireEvent.click(screen.getByText("src/big.ts"));
+    expect(screen.queryByText("a")).toBeNull();
+    again(focus({ seq: 2 }));
+    expect(screen.getByText("a")).toBeInTheDocument();
   });
 });

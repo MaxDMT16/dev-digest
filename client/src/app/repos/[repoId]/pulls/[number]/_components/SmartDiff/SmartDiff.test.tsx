@@ -21,10 +21,10 @@ const groups: SmartDiffGroup[] = [
 ];
 const files = ["src/a.ts", "src/b.ts", "src/a.test.ts", "README.md", "pnpm-lock.yaml"].map(f);
 
-function ui(reviewed: boolean) {
+function ui(reviewed: boolean, focus?: { path: string; line: number | null; seq: number; missingLineNotice: string }) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-      <SmartDiff groups={groups} files={files} reviewed={reviewed} flagged={new Set(["src/a.ts"])} />
+      <SmartDiff groups={groups} files={files} reviewed={reviewed} flagged={new Set(["src/a.ts"])} focus={focus} />
     </NextIntlClientProvider>,
   );
 }
@@ -70,5 +70,12 @@ describe("SmartDiff", () => {
     const style = screen.getByRole("button", { name: /Core/ }).getAttribute("style") ?? "";
     expect(style).toContain("position: sticky");
     expect(style).toContain("var(--pr-detail-header-h, 0px)");
+  });
+
+  it("focus on a file of the collapsed Docs group expands it and mounts its FileCard", () => {
+    Element.prototype.scrollIntoView = () => {};
+    ui(true, { path: "README.md", line: 1, seq: 1, missingLineNotice: "n" });
+    expect(screen.getByRole("button", { name: /Docs/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("README.md")).toBeInTheDocument();
   });
 });

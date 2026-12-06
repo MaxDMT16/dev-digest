@@ -21,6 +21,7 @@ import { SEVERITY_RANK } from "../constants";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
+import type { DiffFocus } from "../focus";
 
 /** Threads anchored to a given parsed line (RIGHT=new, LEFT=old). */
 function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): CommentThread[] {
@@ -42,16 +43,35 @@ export function FileCard({
   file,
   commenting,
   annotations,
+  focus,
 }: {
   file: PrFile;
+  focus?: DiffFocus | null;
   commenting?: DiffCommentApi;
   annotations?: DiffAnnotationApi;
 }) {
   const t = useTranslations("shell");
+  const focusHere = !!focus && focus.path === file.path ? focus : null;
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    !!focusHere || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const headerRef = React.useRef<HTMLDivElement>(null);
+
+  const focusLine = focusHere?.line ?? null;
+  const lineRendered = focusLine !== null && lines.some((ln) => ln.kind !== "hunk" && ln.newNo === focusLine);
+  const focusSeq = focusHere?.seq;
+  const hasFocus = !!focusHere;
+  // A focus request overrides auto-collapse and a manual collapse, on mount and on every new seq.
+  React.useEffect(() => {
+    if (!hasFocus) return;
+    setOpen(true);
+    headerRef.current?.focus({ preventScroll: true });
+    if (!lineRendered) cardRef.current?.scrollIntoView({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasFocus, focusSeq]);
+  const showMissingNotice = hasFocus && focusLine !== null && !lineRendered;
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -76,8 +96,8 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
-      <div onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
+    <div ref={cardRef} style={s.fileCard}>
+      <div ref={headerRef} tabIndex={-1} onClick={() => setOpen((o) => !o)} style={s.fileHeader}>
         <Icon.ChevronRight size={13} style={chevronFor(open)} />
         <Icon.FileText size={14} style={s.fileIcon} />
         <span className="mono" style={s.filePath}>
@@ -106,6 +126,11 @@ export function FileCard({
       </div>
       {open && (
         <div style={s.fileBody}>
+          {showMissingNotice && focusHere && (
+            <div role="status" style={s.noDiff}>
+              {focusHere.missingLineNotice}
+            </div>
+          )}
           {lines.length === 0 ? (
             <div style={s.noDiff}>{t("diffViewer.noDiffText")}</div>
           ) : (
@@ -114,6 +139,8 @@ export function FileCard({
                 key={i}
                 ln={ln}
                 path={file.path}
+                focused={lineRendered && ln.kind !== "hunk" && ln.newNo === focusLine}
+                focusSeq={focusSeq}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
                 stripe={showFindings ? placed.stripes.get(i) : undefined}

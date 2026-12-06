@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrFile, ReviewRecord } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import shell from "../../../../../../../../messages/en/shell.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 import { DiffTab } from "./DiffTab";
 
 afterEach(() => {
@@ -71,11 +72,11 @@ function mockFetch(opts: { smartFails?: boolean } = {}) {
   return fn;
 }
 
-function ui(reviews: ReviewRecord[] = [review]) {
+function ui(reviews: ReviewRecord[] = [review], focus?: { path: string; line: number | null; seq: number } | null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
         <DiffTab
           prId="pr1"
           filesCount={3}
@@ -85,6 +86,7 @@ function ui(reviews: ReviewRecord[] = [review]) {
           reviews={reviews}
           detailReady
           canComment
+          focus={focus}
         />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -150,5 +152,22 @@ describe("DiffTab", () => {
     ui();
     expect(await screen.findByText("Couldn't group files by role. Showing original order.")).toBeInTheDocument();
     await waitFor(() => expect(pathOrder()).toEqual(["src/a.ts", "src/b.ts", "README.md"]));
+  });
+
+  it("forwards focus in grouped mode, Original order and the smart-diff-failed fallback", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    mockFetch();
+    const first = ui([review], { path: "README.md", line: 1, seq: 1 });
+    // README.md sits in the collapsed Docs group: focus expands it
+    const readme = await screen.findByText("README.md");
+    expect(readme.closest("[tabindex='-1']")).toHaveFocus();
+    fireEvent.click(screen.getByRole("switch", { name: "Original order" }));
+    expect(screen.getByText("README.md").closest("[tabindex='-1']")).toHaveFocus();
+    first.unmount();
+
+    mockFetch({ smartFails: true });
+    ui([review], { path: "src/a.ts", line: 40, seq: 2 });
+    expect(await screen.findByText("Line 40 of src/a.ts is not shown in this diff")).toBeInTheDocument();
   });
 });

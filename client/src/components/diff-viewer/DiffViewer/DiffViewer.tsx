@@ -11,13 +11,16 @@ import { type DiffCommentApi } from "../comments";
 import type { DiffAnnotationApi } from "../annotations";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
+import type { DiffFocus } from "../focus";
 
 export function DiffViewer({
   files,
   commenting,
   annotations,
+  focus,
 }: {
   files: PrFile[];
+  focus?: DiffFocus | null;
   commenting?: DiffCommentApi;
   annotations?: DiffAnnotationApi;
 }) {
@@ -28,7 +31,7 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f) => (
-        <FileCard key={f.path} file={f} commenting={commenting} annotations={annotations} />
+        <FileCard key={f.path} file={f} commenting={commenting} annotations={annotations} focus={focus} />
       ))}
     </div>
   );

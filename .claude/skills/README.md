@@ -20,6 +20,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Pre-PR review (manual-only: `/pr-self-review`, the model cannot auto-invoke it): routes the diff to the skills above, runs typecheck/tests, writes a verdict that a hook requires before `gh pr create/merge` |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Append concrete lessons to the touched package's `INSIGHTS.md` (wrap-up + as you go) |
+| [agents-retro](agents-retro/SKILL.md) | Shared | Manual-only (`/agents-retro [sessionId] [--mermaid]`): retro of the subagents a session launched — spawn tree with nesting depth, tokens and USD per agent (prices fitted from `cost-state`), what worked and what to improve; reads structural transcript fields only |
 | [sdd-implement](sdd-implement/SKILL.md) | Shared | Manual-only (`/sdd-implement <spec> <plan> [--ui <img>...]`): runs the SDD flow after an approved spec + plan — implementers, plan-verifier, architecture review with fix iterations, `/pr-self-review` handoff, insights, PR to the fork |
 
 ## What Are Skills?

@@ -1,6 +1,6 @@
 # Implementation Plan: PR Brief (SPEC-02)
 
-Status: approved
+Status: implemented
 Spec: [../../server/specs/2026-12-06-pr-brief.md](../../server/specs/2026-12-06-pr-brief.md) (SPEC-02, `approved`, committed in `b11d814`)
 Branch: `feat/pr-bief` (already holds the spec commit). Not `feat/sdd`.
 Author: `implementation-planner`. Research for this plan came from a previous `researcher` pass (digest passed in by the caller) plus spot checks with `Read`/`Grep` in this pass. No new research was delegated in this pass.

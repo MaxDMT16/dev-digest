@@ -31,6 +31,7 @@ describe("skills helpers", () => {
 
   it("parseTab falls back to config for unknown values", () => {
     expect(parseTab("versions")).toBe("versions");
+    expect(parseTab("context")).toBe("context");
     expect(parseTab("evals")).toBe("config");
     expect(parseTab(null)).toBe("config");
   });

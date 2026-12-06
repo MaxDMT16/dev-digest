@@ -1,0 +1,1 @@
+export { DocAttachmentList } from "./DocAttachmentList";

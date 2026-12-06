@@ -8,12 +8,13 @@ import { useSkill } from "../../../../lib/hooks/skills";
 import { ApiError } from "../../../../lib/api";
 import { SKILL_TABS, TYPE_COLORS, type SkillTab } from "../../constants";
 import { ConfigTab } from "./_components/ConfigTab";
+import { ContextTab } from "./_components/ContextTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { StatsTab } from "./_components/StatsTab";
 import { VersionsTab } from "./_components/VersionsTab";
 import { s } from "./styles";
 
-const TAB_ICONS = { config: "Settings", preview: "Eye", stats: "BarChart", versions: "History" } as const;
+const TAB_ICONS = { config: "Settings", context: "FileText", preview: "Eye", stats: "BarChart", versions: "History" } as const;
 
 export function SkillDetail({ id, tab, onTab }: { id: string; tab: SkillTab; onTab: (t: SkillTab) => void }) {
   const t = useTranslations("skills");
@@ -62,6 +63,7 @@ export function SkillDetail({ id, tab, onTab }: { id: string; tab: SkillTab; onT
       </div>
       <div style={s.body}>
         {tab === "config" && <ConfigTab skill={skill} />}
+        {tab === "context" && <ContextTab skill={skill} />}
         {tab === "preview" && <PreviewTab skill={skill} />}
         {tab === "stats" && <StatsTab skill={skill} />}
         {tab === "versions" && <VersionsTab skill={skill} />}

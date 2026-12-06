@@ -38,3 +38,8 @@ export function activeKeyFor(pathname: string): string {
   if (pathname.startsWith("/ci-runs")) return "ci-runs";
   return "";
 }
+
+/** Where selecting repo `id` goes: stay on Project Context when already there, else its PR list. */
+export function repoSwitchTarget(pathname: string, id: string): string {
+  return /^\/repos\/[^/]+\/context(\/|$)/.test(pathname) ? `/repos/${id}/context` : `/repos/${id}/pulls`;
+}

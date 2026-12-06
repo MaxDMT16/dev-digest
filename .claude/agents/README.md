@@ -23,7 +23,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
 | [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion, Agent(researcher) | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
-| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion, Write, Edit | no (`docs/plans/*.md` only, hook-enforced) | After the spec exists; reviews requirements, asks questions, then saves the plan with an Execution manifest (parallel waves or single-agent steps). Never writes specs |
+| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion, Agent(researcher), Write, Edit | no (`docs/plans/*.md` only, hook-enforced) | After the spec exists; reviews requirements, asks questions, then saves the plan with an Execution manifest (parallel waves or single-agent steps). Never writes specs |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
 | [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | no | After `plan-verifier`: only the ACs it lists as untested, plus integration/e2e tasks; test paths only |
@@ -75,17 +75,20 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 **When to use:** proactively, before implementing a medium+ change, once requirements exist (ideally the spec from `spec-creator`). For small changes it returns a short plan.
 
+**Run it as the main session** (`claude --agent implementation-planner`): only then do `AskUserQuestion` and spawning `researcher` work. As a background subagent it has neither, so it falls back to its own `Read`/`Grep`/`Glob` and returns its questions as a `NEEDS CLARIFICATION` block.
+
 **Purpose:** review the requirements, resolve doubts with the user, recommend improvements, and turn the result into an implementation plan saved to `docs/plans/YYYY-MM-DD-<slug>-plan.md`, so a new chat can execute it. It does not write specs and does not execute the plan.
 
 **How it works:**
 - **Requirements review** first: clarity, testability, contradictions, gaps against the repo (verified in code), missing non-goals/NFRs, hidden risk. Verdict `READY` / `READY WITH ASSUMPTIONS` / `BLOCKED`, numbered findings and recommendations.
+- **Research:** delegates code and web lookups to `researcher` (sonnet, parallel, one question each) instead of sweeping the repo on opus; it reads only the docs it must read by name.
 - **Interview:** asks 1–4 questions via `AskUserQuestion` about anything unclear that changes the plan. It never asks what Grep/Read can answer.
 - **Execution mode:** always asks whether to run **multi-agent** (implementers in parallel waves) or **single agent** (one sequential pass), with a recommendation. The plan shape follows the answer.
 - If a medium+ change has no spec, it reports "spec missing" and recommends `spec-creator`; it never drafts one.
 
 **Output:** a plan file with fixed headings: size, risk triggers and spec status; requirements review; execution mode; context and goals; design; tasks (`id`, owner, owned file globs, `depends_on`, `covers`, `skills_applied`, acceptance checks) plus waves, or ordered steps with a check each; risks and rollback; test plan (AC tests belong to implementer tasks; `test-writer` only gets integration/e2e); open questions; **Execution manifest** (one ready brief per task with `test files` and `insights refs`, plus a wave status table). The final message gives the file path and a short summary.
 
-**Constraints:** no shell or agent tools, so it cannot execute anything (the executing session carries out the approved plan); `Write`/`Edit` only for `docs/plans/*.md`, enforced by a frontmatter `PreToolUse` hook; every repo claim cites `path:line`; never reads `.env*`. In multi-agent mode, tasks in one wave have disjoint file globs and shared contracts go in the first wave.
+**Constraints:** no shell tool, and the only agent it may spawn is `researcher`, so it cannot execute anything (the executing session carries out the approved plan); `Write`/`Edit` only for `docs/plans/*.md`, enforced by a frontmatter `PreToolUse` hook; every repo claim cites `path:line`; never reads `.env*`. In multi-agent mode, tasks in one wave have disjoint file globs and shared contracts go in the first wave.
 
 **Sources it references:**
 - Skills: preloaded via `skills:` frontmatter `onion-architecture`, `frontend-architecture`; on demand through the Skill tool:

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-log
+expected_outcome: |
+  Tests for recordAudit/readAudit that follow the unit-testing skill.
+context:
+  scaffold_script: place-files.sh

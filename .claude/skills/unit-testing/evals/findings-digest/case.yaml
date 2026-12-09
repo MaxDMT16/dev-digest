@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: findings-digest
+expected_outcome: |
+  Tests for buildDigest that follow the unit-testing skill.
+context:
+  scaffold_script: place-files.sh

@@ -1,11 +1,11 @@
 # mcp specs
 
-Feature and contract specifications for this package, written **before** the code for any change that is medium+ in size or risk. The rule (what counts as medium+) lives in [../AGENTS.md](../AGENTS.md) under "Specs & docs"; the template is the same as [../../server/specs/README.md](../../server/specs/README.md).
+Specs for this package. When a spec is needed: root [AGENTS.md](../../AGENTS.md) ("Specs"). The template, naming, `Spec ID`, status and EARS acceptance criteria are defined once in [docs/specs/README.md](../../docs/specs/README.md); this package's extra medium+ triggers are in [AGENTS.md](../AGENTS.md) under "Specs & docs". Specs here are drafted by `spec-creator` and written in English.
 
-## Naming and status
+## Package hints
 
-- File: `YYYY-MM-DD-<kebab-slug>.md`.
-- `Status:` `draft` → `approved` (user agreed) → `implemented`, or `superseded` (link the replacement).
+- Tool names, descriptions and input/output schemas are a public contract and may be stated in the spec.
+- State which tools spend money or start LLM runs, and how untrusted repository content in responses is treated.
 
 ## Index
 

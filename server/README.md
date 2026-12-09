@@ -83,6 +83,9 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
   end
+  subgraph ProjectContext["Project context"]
+    projectContext["project-context<br/>GET /repos/:id/context-docs(/content)<br/>GET · PUT /agents/:id/context-docs · /skills/:id/context-docs"]
+  end
   subgraph Conventions["Conventions"]
     conventions["conventions<br/>POST /repos/:id/conventions/extract · GET /repos/:id/conventions<br/>PATCH /repos/:id/conventions/:conventionId · PATCH /repos/:id/conventions"]
   end

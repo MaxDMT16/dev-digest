@@ -1,18 +1,20 @@
 # Subagents
 
-Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines one agent: frontmatter (`name`, `description`, `model`, `tools`) plus its instructions. This README is a map; the agent files are the source of truth.
+Project subagents for DevDigest. Each file in this folder (`<name>.md`) defines one agent: frontmatter (`name`, `description`, `model`, `tools`, optional `skills` and `hooks`) plus its instructions. This README is a map; the agent files are the source of truth.
 
 ## Flow
 
 ```
-brainstorm → planner → implementer → (architecture-reviewer ∥ test-writer) → plan-verifier
+brainstorm → spec-creator → implementation-planner → [new chat] implementer (waves) → plan-verifier → fixes → (test-writer, off by default) ∥ architecture-reviewer → fix iterations (max 3)
 ```
 
-"implementer" is the pair `implementer-backend` / `implementer-ui`. After the chain: user approves the plan and the spec is saved before implementation (medium+), then `/pr-self-review` → `/engineering-insights`.
+Steps after the approved spec + plan are automated by the `/sdd-implement` skill ([`../skills/sdd-implement/SKILL.md`](../skills/sdd-implement/SKILL.md)): `test-writer` is skipped unless `--with-tests`; untested ACs go back to implementers; `plan-verifier` and `architecture-reviewer` run on Sonnet to save tokens.
+
+"implementer" is the pair `implementer-backend` / `implementer-ui`. For medium+ changes the user approves the spec (what) from `spec-creator`, then the plan (how) from `implementation-planner`, before implementation. The planner saves the plan to `docs/plans/`; a new chat executes it from the plan's Execution manifest. Implementers write the tests for the ACs their tasks cover. `plan-verifier` runs once, right after implementation: its matrix says what to finish, and its "AC without a test" list is the whole brief for `test-writer`, so tests are written for complete functionality and only where missing. After the chain: `/pr-self-review` (runs all tests) → `/engineering-insights`.
 
 `researcher`, `security-reviewer` and `doc-writer` sit outside the chain and are invoked on demand.
 
-Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash) and `doc-writer` (Edit, Write) can change files. Path limits for `test-writer` and `doc-writer` are prompt-level, not enforced by a hook. Reviewers and `plan-verifier` have no Bash: the main session passes the diff in the prompt.
+Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash), `doc-writer`, `spec-creator` and `implementation-planner` (Edit, Write) can change files. `implementation-planner` may write only `docs/plans/*.md`, enforced by a `PreToolUse` hook in its frontmatter (`.claude/hooks/allow-paths.mjs`). Path limits for `test-writer`, `doc-writer` and `spec-creator` (spec folders and the specs index only) are prompt-level, not enforced by a hook. Reviewers and `plan-verifier` have no Bash: the main session passes the diff in the prompt.
 
 ## Summary
 
@@ -20,13 +22,14 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 |-------|-------|-------|-----------|----------|
 | [`researcher`](researcher.md) | sonnet | Read, Grep, Glob, WebSearch, WebFetch, AskUserQuestion | yes | You need facts from the repo and/or the web, with sources |
 | [`brainstorm`](brainstorm.md) | opus | Read, Grep, Glob, WebSearch, WebFetch, Skill | yes | You are choosing between approaches, before planning |
-| [`planner`](planner.md) | opus | Read, Grep, Glob, Skill | yes | Before any medium+ change; you need a task breakdown with parallel waves and a spec draft |
+| [`spec-creator`](spec-creator.md) | opus | Read, Grep, Glob, Write, Edit, AskUserQuestion, Agent(researcher) | no (spec files only) | Before planning a medium+ change; you need an English spec of what to build (EARS ACs, edge cases, design gaps) |
+| [`implementation-planner`](implementation-planner.md) | opus | Read, Grep, Glob, Skill, AskUserQuestion, Agent(researcher), Write, Edit | no (`docs/plans/*.md` only, hook-enforced) | After the spec exists; reviews requirements, asks questions, then saves the plan with an Execution manifest (parallel waves or single-agent steps). Never writes specs |
 | [`implementer-backend`](implementer-backend.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved backend task in `server/`, `reviewer-core/` and/or `mcp/` |
 | [`implementer-ui`](implementer-ui.md) | sonnet | Read, Edit, Write, Grep, Glob, Bash, Skill | no | One approved UI task in `client/` (and `e2e/` if the task owns it) |
-| [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash | no | Tests for finished behavior, in test paths only |
-| [`architecture-reviewer`](architecture-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
+| [`test-writer`](test-writer.md) | sonnet | Read, Grep, Glob, Edit, Write, Bash, Skill | no | After `plan-verifier`: only the ACs it lists as untested, plus integration/e2e tasks; test paths only |
+| [`architecture-reviewer`](architecture-reviewer.md) | sonnet | Read, Grep, Glob, Skill | yes | Layer boundaries, coupling, abstraction leaks on a diff |
 | [`security-reviewer`](security-reviewer.md) | opus | Read, Grep, Glob, Skill | yes | Exploitable issues with severity, on a diff or area |
-| [`plan-verifier`](plan-verifier.md) | opus | Read, Grep, Glob | yes | Finished change vs requirements and the approved plan/spec |
+| [`plan-verifier`](plan-verifier.md) | sonnet | Read, Grep, Glob | yes | Once, right after implementation: change vs requirements and plan/spec, plus the "AC without a test" list for `test-writer` |
 | [`doc-writer`](doc-writer.md) | sonnet | Read, Grep, Glob, Edit, Write | no | Update or add docs under `docs/` folders |
 
 ---
@@ -51,21 +54,47 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 ---
 
-## planner
+## spec-creator
 
-**When to use:** proactively, before any medium+ change: a new module/route/screen, a DB or contract change, or cross-package work. For small changes it returns a short form.
+**When to use:** before planning any medium+ change, once the request is known. Best run as the main session (`claude --agent spec-creator`) so interview questions and design screenshots reach it; as a subagent it may not see images and returns its questions instead.
 
-**Purpose:** turn a feature request into a structured Development Plan that the implementers can run in parallel without file conflicts.
+**Purpose:** write one feature spec that answers "what should the system do?", never "how". Output is English, follows the format in [`docs/specs/README.md`](../../docs/specs/README.md) (problem and user, goals/non-goals, user stories, EARS acceptance criteria `AC-n`, edge cases, NFRs, inputs and provenance, untrusted inputs, open questions).
 
-**Output (fixed headings):** size and risk triggers; context and goals; design; a task table (`id`, owner, owned file globs, `depends_on`, `skills_applied`, acceptance checks); waves; risks and rollback; test plan; open questions; whether a spec is needed (with a suggested path `<package>/specs/YYYY-MM-DD-<slug>.md`).
+**How it works:**
+- Interview mode is always on: asks via `AskUserQuestion` (recommended option first) about goals, boundaries, failure behaviour and untrusted inputs before drafting; deferred points stay as `[NEEDS CLARIFICATION]`.
+- Design analysis: for each screenshot it lists covered states, missing states, uncovered corner cases, cross-module interaction (as behaviour) and UX improvements, and puts them to you as questions or proposals; accepted ones become ACs.
+- Picks the folder: one package → its `specs/`; cross-package → one owner spec, others link to it.
+- Delegates every lookup (repo behaviour, prior specs, comparable products, standards) to `researcher`, several in parallel for independent questions. Spawning works only when it runs as the main session; as a subagent it falls back to its own `Read`/`Grep`/`Glob`.
+- Asks you to confirm before deciding that a change needs no spec.
 
-**Constraints:** no write tools (the main session saves the plan or spec); cannot ask the user questions, so unresolved items go to Open questions; every repo claim cites `path:line`; never reads `.env*`. Tasks in one wave must have disjoint file globs. Shared contracts go in the first wave.
+**Constraints:** writes only `<package>/specs/*.md`, `e2e/docs/specs/*.md`, `docs/specs/*.md` and the Index line of the folder's README (prompt-level limit, no hook); no Bash; no implementation detail in a spec; never sets `approved`/`implemented`.
+
+---
+
+## implementation-planner
+
+**When to use:** proactively, before implementing a medium+ change, once requirements exist (ideally the spec from `spec-creator`). For small changes it returns a short plan.
+
+**Run it as the main session** (`claude --agent implementation-planner`): only then do `AskUserQuestion` and spawning `researcher` work. As a background subagent it has neither, so it falls back to its own `Read`/`Grep`/`Glob` and returns its questions as a `NEEDS CLARIFICATION` block.
+
+**Purpose:** review the requirements, resolve doubts with the user, recommend improvements, and turn the result into an implementation plan saved to `docs/plans/YYYY-MM-DD-<slug>-plan.md`, so a new chat can execute it. It does not write specs and does not execute the plan.
+
+**How it works:**
+- **Requirements review** first: clarity, testability, contradictions, gaps against the repo (verified in code), missing non-goals/NFRs, hidden risk. Verdict `READY` / `READY WITH ASSUMPTIONS` / `BLOCKED`, numbered findings and recommendations.
+- **Research:** delegates code and web lookups to `researcher` (sonnet, parallel, one question each) instead of sweeping the repo on opus; it reads only the docs it must read by name.
+- **Interview:** asks 1–4 questions via `AskUserQuestion` about anything unclear that changes the plan. It never asks what Grep/Read can answer.
+- **Execution mode:** always asks whether to run **multi-agent** (implementers in parallel waves) or **single agent** (one sequential pass), with a recommendation. The plan shape follows the answer.
+- If a medium+ change has no spec, it reports "spec missing" and recommends `spec-creator`; it never drafts one.
+
+**Output:** a plan file with fixed headings: size, risk triggers and spec status; requirements review; execution mode; context and goals; design; tasks (`id`, owner, owned file globs, `depends_on`, `covers`, `skills_applied`, acceptance checks) plus waves, or ordered steps with a check each; risks and rollback; test plan (AC tests belong to implementer tasks; `test-writer` only gets integration/e2e); open questions; **Execution manifest** (one ready brief per task with `test files` and `insights refs`, plus a wave status table). The final message gives the file path and a short summary.
+
+**Constraints:** no shell tool, and the only agent it may spawn is `researcher`, so it cannot execute anything (the executing session carries out the approved plan); `Write`/`Edit` only for `docs/plans/*.md`, enforced by a frontmatter `PreToolUse` hook; every repo claim cites `path:line`; never reads `.env*`. In multi-agent mode, tasks in one wave have disjoint file globs and shared contracts go in the first wave.
 
 **Sources it references:**
-- Skills, imported with `@` from `../skills/*/SKILL.md`:
-  - Backend: `onion-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design`, `zod`, `typescript-expert`, `security`
-  - UI: `frontend-architecture`, `react-best-practices`, `next-best-practices`, `react-testing-library`
-  - On demand through the Skill tool: `mermaid-diagram`
+- Skills: preloaded via `skills:` frontmatter `onion-architecture`, `frontend-architecture`; on demand through the Skill tool:
+  - Backend: `fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design`, `zod`, `typescript-expert`, `security`
+  - UI: `react-best-practices`, `next-best-practices`, `react-testing-library`
+  - `mermaid-diagram`
 - Repo: `AGENTS.md`, `INSIGHTS.md` and `specs/README.md` of every package the change touches (INSIGHTS is treated as high-confidence guidance).
 - The size and risk rules in the "Specs & docs" section of each package's `AGENTS.md`.
 
@@ -79,7 +108,7 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 
 **Purpose:** implement exactly one backend task in `server/`, `reviewer-core/` and/or `mcp/`: routes, services, repositories, Drizzle schema, adapters, Zod contracts, MCP tools, tests.
 
-**Input required:** task id, goal, owned file globs, acceptance checks, `skills_applied`. If any is missing, it stops and reports.
+**Input required:** task id, goal, owned file globs, acceptance checks, `skills_applied` (usually one brief from the plan's Execution manifest, which adds `covers`, `test files`, `insights refs`). If any required field is missing, it stops and reports.
 
 **Step 0 (mandatory):** read `INSIGHTS.md` of each touched package (`server/`, `reviewer-core/`, `mcp/`) and the package `AGENTS.md`.
 
@@ -89,12 +118,12 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 - It does not touch `server/src/db/migrations/**`, lock files, `clones/`, `dist/`, `node_modules/`, `.claude/skills/*` or `skills-lock.json`.
 - Module shape is `routes.ts → service.ts → repository.ts`. `reviewer-core` stays pure (no DB, GitHub or filesystem). Secrets go through `LocalSecretsProvider`. Tests are hermetic; DB tests are named `*.it.test.ts`.
 
-**Definition of done:** `server/`: `pnpm typecheck` and `pnpm exec vitest run --exclude '**/*.it.test.ts'` (plus `pnpm exec vitest run .it.test` if DB or routes changed). `reviewer-core/`: `npm run typecheck && npm test`, then the server typecheck and unit tests. `mcp/`: `npm run typecheck && npm test && npm run check:boundaries && npm run build && npm run test:smoke`.
+**Definition of done:** tests for every AC the task covers exist and pass. `server/`: `pnpm typecheck` and `pnpm exec vitest run --exclude '**/*.it.test.ts'` (plus `pnpm exec vitest run .it.test` if DB or routes changed). `reviewer-core/`: `npm run typecheck && npm test`, then the server typecheck and unit tests. `mcp/`: `npm run typecheck && npm test && npm run check:boundaries && npm run build && npm run test:smoke`.
 
-**Return format:** `Task <id>: DONE | PARTIAL | BLOCKED` with changed files, INSIGHTS read/applied, commands run, deviations, open issues, candidate INSIGHTS.
+**Return format:** `Task <id>: DONE | PARTIAL | BLOCKED` with changed files, INSIGHTS read/applied, commands run, AC tests, deviations, open issues, candidate INSIGHTS.
 
 **Sources it references:**
-- Skills (`@`-imported): `onion-architecture`, `fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design`, `zod`, `typescript-expert`, `security`. UI skills are explicitly excluded.
+- Skills: preloaded via `skills:` frontmatter `onion-architecture`; on demand through the Skill tool (per the task's `skills_applied`) `fastify-best-practices`, `drizzle-orm-patterns`, `postgresql-table-design`, `zod`, `typescript-expert`, `security`. UI skills are explicitly excluded.
 - Repo: `server/INSIGHTS.md`, `reviewer-core/INSIGHTS.md`, the package `AGENTS.md`, and the Zod contracts in `@devdigest/shared` (it edits the copy the package imports and flags the other copy).
 
 ---
@@ -115,20 +144,20 @@ Write access is minimal: only `implementer-*`, `test-writer` (Edit, Write, Bash)
 - Component folders are `PascalCase/` with an `index.ts` barrel; route-private UI goes in `_components/<Name>/` with its own `*.test.tsx`; pages stay thin; hooks go in `src/lib/hooks/<area>.ts`.
 - Data goes only through hooks → `src/lib/api.ts`. All user-visible strings go through `next-intl` messages. Tests mock `fetch` and query by role, label or text. e2e flows use deterministic locators only and never trigger a model call.
 
-**Definition of done:** from `client/`, `pnpm typecheck && pnpm test`, plus all acceptance checks of the task.
+**Definition of done:** from `client/`, `pnpm typecheck && pnpm test`, tests for every AC the task covers, plus all acceptance checks of the task.
 
 **Return format:** same as `implementer-backend`.
 
 **Sources it references:**
-- Skills (`@`-imported): `frontend-architecture`, `react-best-practices`, `next-best-practices`, `react-testing-library`, `zod`, `typescript-expert`. Backend skills are explicitly excluded.
+- Skills: preloaded via `skills:` frontmatter `frontend-architecture`, `react-testing-library`; on demand through the Skill tool (per the task's `skills_applied`) `react-best-practices`, `next-best-practices`, `zod`, `typescript-expert`. Backend skills are explicitly excluded.
 - Repo: `client/INSIGHTS.md`, `e2e/INSIGHTS.md`, `client/AGENTS.md`, and `@devdigest/shared` types (the server copy differs; flag it if a contract changes).
 
 ---
 
 ## Maintaining agents
 
-- Skills are `@`-imported from `.claude/skills/*/SKILL.md`. Never paste skill text into an agent file.
-- If an implementer's skill list changes, update `planner` too.
+- Skills go in the agent's `skills:` frontmatter (the full text is injected at startup, so preload only the one or two the agent always needs) or are loaded on demand through the Skill tool. `@path` lines are **not** expanded in agent files (verified: the agent sees them as literal text; `@` works only in CLAUDE.md/AGENTS.md). Never paste skill text into an agent file.
+- If an implementer's skill list changes, update `implementation-planner` too.
 - Don't edit `.claude/skills/*` or `skills-lock.json` to fit a feature; they are vendored.
 - The main session, not the implementers, records lessons in `INSIGHTS.md` (via `/engineering-insights`).
 

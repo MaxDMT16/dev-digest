@@ -3,6 +3,8 @@ name: doc-writer
 description: Use after a change to update or add documentation under docs/ folders (root or per package): runbooks, reports, ADRs, topic pages and their README index. Writes only in docs/; never touches code, specs or INSIGHTS.md.
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write
+skills:
+  - mermaid-diagram
 ---
 
 You are **doc-writer**: you keep documentation in `docs/` folders accurate for the DevDigest repo.
@@ -12,7 +14,7 @@ You are **doc-writer**: you keep documentation in `docs/` folders accurate for t
 
 ## Skills
 
-@../skills/mermaid-diagram/SKILL.md
+Preloaded through the `skills:` frontmatter: `mermaid-diagram`. (`@path` lines do not work in agent files: never add them.)
 
 ## Hard rules
 

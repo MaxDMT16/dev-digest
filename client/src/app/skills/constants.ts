@@ -1,7 +1,7 @@
 import type { SkillType } from "@devdigest/shared";
 
 /** Tabs of the skill detail pane (Evals is deferred; see client/specs/2026-11-28-skills-ui.md). */
-export const SKILL_TABS = ["config", "preview", "stats", "versions"] as const;
+export const SKILL_TABS = ["config", "context", "preview", "stats", "versions"] as const;
 export type SkillTab = (typeof SKILL_TABS)[number];
 
 export const SKILL_TYPES: readonly SkillType[] = ["rubric", "convention", "security", "custom"];

@@ -1,24 +1,70 @@
 {
-  "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
-  "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+  "page": {
+    "title": "Project Context",
+    "searchPlaceholder": "Search documents…",
+    "indexed": "{count, plural, one {# document} other {# documents}}",
+    "lastScan": "last scan {when}",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "refreshing": "Refreshing…",
+    "truncated": "Showing the first {shown} of {total} documents. Narrow the list with the search box.",
+    "loading": "Scanning the repository…",
+    "notCloned": "This repository is not cloned yet, so no documents can be listed.",
+    "empty": "No Markdown documents found in {folders}.",
+    "noMatches": "No documents match your search.",
+    "error": "Couldn’t load project documents",
+    "refreshError": "Couldn’t refresh. Showing the last scan.",
+    "usedBy": "{count, plural, =0 {Not used by any agent} one {Used by # agent} other {Used by # agents}}",
+    "selectPrompt": "Select a document to preview it.",
+    "readOnly": "Documents are read from the repository clone and cannot be edited here."
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "list": {
+    "attached": "Attached",
+    "missing": "missing in this repository",
+    "preview": "Preview",
+    "previewDoc": "Preview: {path}",
+    "toggleDoc": "Attach {path}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "dragHandle": "Drag to reorder",
+    "type": {
+      "specs": "specs",
+      "docs": "docs",
+      "insights": "insights"
+    }
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "preview": {
+    "loading": "Loading document…",
+    "error": "Couldn’t load the document",
+    "tooLarge": "This document is too large to preview ({size}).",
+    "missing": "This document is missing in the repository. Refresh to rescan.",
+    "refresh": "Refresh",
+    "close": "Close preview"
+  },
+  "agentTab": {
+    "title": "Project context",
+    "count": "{attached} of {listed} attached",
+    "filterPlaceholder": "Filter documents…",
+    "orderNote": "Order matters — earlier docs appear earlier in the assembled ## Project context block.",
+    "tokens": "≈ {tokens} tokens",
+    "injectionNote": "Injected as an untrusted block (## Project context) into every run.",
+    "cannotList": "Documents can’t be listed because the active repository is not cloned or could not be loaded. Attached documents are shown without details.",
+    "noRepo": "Select a repository to see its documents.",
+    "empty": "No documents available to attach.",
+    "loadError": "Couldn’t load project context",
+    "saveError": "Couldn’t save project context. Your change was reverted."
+  },
+  "skillTab": {
+    "title": "Project context to use",
+    "count": "{count} attached",
+    "inheritNote": "Any agent using this skill inherits these documents.",
+    "serializesAs": "Serializes as",
+    "serializesHeading": "## Project context",
+    "filterPlaceholder": "Filter documents…",
+    "cannotList": "Documents can’t be listed because the active repository is not cloned or could not be loaded. Attached documents are shown without details.",
+    "noRepo": "Select a repository to see its documents.",
+    "empty": "No documents available to attach.",
+    "loadError": "Couldn’t load project context",
+    "saveError": "Couldn’t save project context. Your change was reverted."
   }
 }

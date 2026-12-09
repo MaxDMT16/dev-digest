@@ -76,7 +76,33 @@ function renderIntentSection(intent: PromptIntent | undefined): string | undefin
   return `## PR intent\n${framing}\n${wrapUntrusted('pr-intent', body)}`;
 }
 
+/** An attached project document (untrusted; truncated and limited by the caller). */
+export interface PromptProjectDoc {
+  path: string;
+  content: string;
+}
+
+/**
+ * Render the `## Project context` section from attached project documents.
+ * One fence per document; label is sanitised, closing-tag variants neutralised.
+ * Empty input → undefined (section omitted).
+ */
+export function renderProjectContextSection(docs: PromptProjectDoc[]): string | undefined {
+  if (!docs || docs.length === 0) return undefined;
+  const blocks = docs.map((d) => {
+    const label = d.path.replace(/[^A-Za-z0-9._/ -]/g, '_');
+    const content = d.content.replace(/<\/\s*untrusted\s*>/gi, '<\\/untrusted>');
+    return wrapUntrusted(label, content);
+  });
+  return `## Project context\n${blocks.join('\n\n')}`;
+}
+
 export interface PromptParts {
+  /**
+   * Attached project documents (untrusted). When non-empty they replace the
+   * legacy `specs` rendering in the `## Project context` section.
+   */
+  projectDocs?: PromptProjectDoc[];
   /**
    * Derived PR intent (untrusted, fenced + capped). Rendered after the PR
    * description and before skills. Undefined / blank summary → section omitted.
@@ -141,6 +167,11 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
       : undefined;
 
+  const projectContextSection =
+    parts.projectDocs && parts.projectDocs.length > 0
+      ? renderProjectContextSection(parts.projectDocs)
+      : undefined;
+
   const prDescription =
     parts.prDescription && parts.prDescription.trim().length > 0
       ? parts.prDescription.slice(0, MAX_PR_DESCRIPTION_CHARS)
@@ -158,7 +189,8 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
     userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
   }
-  if (specsBlock) userSections.push(`## Project context\n${specsBlock}`);
+  if (projectContextSection) userSections.push(projectContextSection);
+  else if (specsBlock) userSections.push(`## Project context\n${specsBlock}`);
   if (parts.callers && parts.callers.trim().length > 0) {
     userSections.push(
       `## Callers of changed symbols\n${wrapUntrusted('callers', parts.callers)}`,
@@ -177,7 +209,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     system,
     skills: skillsBlock ?? null,
     memory: memoryBlock ?? null,
-    specs: specsBlock ?? null,
+    specs: projectContextSection ?? specsBlock ?? null,
     callers: parts.callers ?? null,
     repo_map: parts.repoMap ?? null,
     pr_description: prDescription ?? null,

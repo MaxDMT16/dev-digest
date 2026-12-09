@@ -96,6 +96,10 @@ export const s = {
   configProvider: { color: "var(--text-secondary)" } satisfies CSSProperties,
   specsWrap: { display: "flex", gap: 6, flexWrap: "wrap" } satisfies CSSProperties,
   specsNone: { color: "var(--text-muted)" } satisfies CSSProperties,
+  specsList: { display: "flex", flexDirection: "column", gap: 4, minWidth: 0 } satisfies CSSProperties,
+  specItem: { display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" } satisfies CSSProperties,
+  specMeta: { fontSize: 11, color: "var(--text-muted)" } satisfies CSSProperties,
+  specSkippedLabel: { marginTop: 6, fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase" } satisfies CSSProperties,
   spec: { fontSize: 12, color: "var(--text-secondary)" } satisfies CSSProperties,
   statsRow: { display: "flex", gap: 10 } satisfies CSSProperties,
   rawPre: {

@@ -36,6 +36,28 @@ const EnvSchema = z.object({
   API_ALLOWED_HOSTS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
+  // Comma-separated clone-relative folders that limit the Project Context scan.
+  PROJECT_CONTEXT_ROOTS: z
+    .string()
+    .optional()
+    .transform((raw, ctx) => {
+      const out: string[] = [];
+      for (const part of (raw ?? '').split(',')) {
+        let v = part.trim();
+        while (v.startsWith('./')) v = v.slice(2);
+        while (v.endsWith('/')) v = v.slice(0, -1);
+        if (v === '' || v === '.') continue;
+        if (v.startsWith('/') || v.startsWith('\\') || /^[A-Za-z]:/.test(v) || v.includes('..')) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `PROJECT_CONTEXT_ROOTS entry "${part.trim()}" must be a relative path without ".."`,
+          });
+          return z.NEVER;
+        }
+        out.push(v);
+      }
+      return out;
+    }),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -75,6 +97,8 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Clone-relative folders limiting the Project Context scan; empty = whole clone. */
+  projectContextRoots: string[];
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -104,5 +128,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    projectContextRoots: parsed.PROJECT_CONTEXT_ROOTS,
   };
 }

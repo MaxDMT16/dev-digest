@@ -1,0 +1,13 @@
+{
+  "asOf": "2026-12-06",
+  "source": "Fitted by least squares from cost-state.modelUsage (tokens vs costUSD) over local sessions; maxAbsErr 0 for the verified models.",
+  "unit": "USD per 1M tokens",
+  "perMTok": {
+    "claude-sonnet-5-5": { "input": 2, "output": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4 },
+    "claude-opus-5-5": { "input": 4, "output": 20, "cacheRead": 0.2, "cacheWrite5m": 5, "cacheWrite1h": 8 }
+  },
+  "unverified": {
+    "claude-haiku-5-5": "No exact fit against cost-state (maxAbsErr ~$0.09); cost is not guessed, per-model $ comes from cost-state only.",
+    "claude-sonnet-5": "Too few sessions to pin the rates; per-model $ comes from cost-state only."
+  }
+}

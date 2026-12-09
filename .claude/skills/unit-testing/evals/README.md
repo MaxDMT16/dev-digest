@@ -1,12 +1,13 @@
 # unit-testing evals
 
-Three cases, each a small comment-free fixture the agent must write `*.test.ts` for, graded against the six rules in `../SKILL.md`.
+Four cases, each a small comment-free fixture the agent must write `*.test.ts` for, graded against the six rules in `../SKILL.md`.
 
 | Case | Fixture | Stresses |
 |------|---------|----------|
 | `subscription-status` | `subscription.ts` | fixed clock, timer cleanup, boundaries |
 | `findings-digest` | `digest.ts` | LLM through `MockLLMProvider`, no mocking of the unit |
 | `audit-log` | `audit-log.ts` | clock + env + temp-file cleanup, random ids, no dynamic snapshots |
+| `stale-review` | `stale-review.ts` | `vi.useFakeTimers` + `setSystemTime`, `useRealTimers` in `afterEach`, unit not mocked, comment before every `expect` |
 
 Case layout (format in skill-creator `references/schemas.md`): `prompt.md`, `case.yaml`, `graders/NN-*.md` (one assertion each), `files/` (fixture), `place-files.sh`. Fixtures must stay free of hint comments.
 

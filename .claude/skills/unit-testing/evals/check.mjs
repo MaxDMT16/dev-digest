@@ -193,7 +193,7 @@ const CHECKS = {
     return [ok, ok ? 'afterEach calls vi.useRealTimers()' : 'no vi.useRealTimers() in afterEach/afterAll'];
   },
 
-  'no-mocks-of-own-code': (ctx) => noMockOf(ctx, /subscription/),
+  'no-mocks-of-own-code': (ctx) => noMockOf(ctx, /subscription|stale-review/),
   'no-mock-of-unit': (ctx) => noMockOf(ctx, /digest/),
 
   'llm-via-mock-provider': ({ sf, text }) => {

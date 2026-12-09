@@ -31,3 +31,7 @@ Otherwise grade each run into `grading.json` (assertions = the `graders/` files)
 ## Iteration 1 (2026-12-09)
 
 With skill 90% vs 76% without (7 assertions x 3 cases, 1 run each). The skill won on comments-before-expect and on the fake LLM provider; clock/cleanup/no-snapshot rules were already followed by the baseline. Known gap: agents put one comment over a group of consecutive `expect`s, so the comment rule needs clarifying before iteration 2.
+
+## LLM graders on CI
+
+The `type: llm` graders are judged by Haiku. `run-llm-graders.sh` pins it with `--judge-model haiku` (override with `JUDGE_MODEL=...`) instead of relying on the CLI default; CI should call it rather than `claude plugin eval` directly. The code graders (`check.mjs`) use no model.

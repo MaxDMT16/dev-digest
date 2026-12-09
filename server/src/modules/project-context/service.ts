@@ -32,6 +32,7 @@ import type {
   ProjectContextStore,
   ResolvedProjectContext,
   ResolvedProjectDoc,
+  ResolvedWorkspaceDocs,
 } from './types.js';
 
 const UNSAFE = 'unsafe_path';
@@ -141,6 +142,34 @@ export class ProjectContextService implements ProjectContextResolver {
       return { docs: [], skipped: paths.map((path) => ({ path, reason: 'no_clone' as const })) };
     }
 
+    return this.loadDocs(paths, input.clonePath, MAX_TOTAL_TOKENS);
+  }
+
+  /** Union of the docs of all enabled agents of the workspace, for one repo (PR Brief). */
+  async resolveForWorkspace(input: {
+    workspaceId: string;
+    repoId: string;
+    maxTotalTokens: number;
+  }): Promise<ResolvedWorkspaceDocs> {
+    const repo = await this.requireRepo(input.workspaceId, input.repoId);
+    const paths = mergeRunPaths(await this.store.pathsForEnabledAgents(input.workspaceId), []);
+    if (paths.length === 0) return { docs: [], skipped: [], attachedCount: 0 };
+    if (!repo.clonePath || !(await this.fs.exists(repo.clonePath))) {
+      return {
+        docs: [],
+        skipped: paths.map((path) => ({ path, reason: 'no_clone' as const })),
+        attachedCount: paths.length,
+      };
+    }
+    const loaded = await this.loadDocs(paths, repo.clonePath, input.maxTotalTokens);
+    return { ...loaded, attachedCount: paths.length };
+  }
+
+  private async loadDocs(
+    paths: string[],
+    clonePath: string,
+    maxTotalTokens: number,
+  ): Promise<ResolvedProjectContext> {
     const headBytes = MAX_DOC_TOKENS * BYTES_PER_TOKEN;
     const skipped: ResolvedProjectContext['skipped'] = [];
     const loaded: ResolvedProjectDoc[] = [];
@@ -149,7 +178,7 @@ export class ProjectContextService implements ProjectContextResolver {
         skipped.push({ path, reason: 'unsafe_path' });
         continue;
       }
-      const res = await this.fs.read(input.clonePath, path, { headBytes });
+      const res = await this.fs.read(clonePath, path, { headBytes });
       if (res.status === 'missing') {
         skipped.push({ path, reason: 'missing' });
         continue;
@@ -168,7 +197,7 @@ export class ProjectContextService implements ProjectContextResolver {
         truncated: cut,
       });
     }
-    const { kept, overflow } = applyRunBudget(loaded, MAX_TOTAL_TOKENS);
+    const { kept, overflow } = applyRunBudget(loaded, maxTotalTokens);
     for (const o of overflow) skipped.push({ path: o.path, reason: 'total_limit' });
     return { docs: kept, skipped };
   }

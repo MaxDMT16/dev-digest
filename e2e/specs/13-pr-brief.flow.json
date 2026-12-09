@@ -1,0 +1,17 @@
+{
+  "name": "PR Overview tab shows the stored PR Brief and a Review focus item opens the diff",
+  "description": "From the seeded repo's PR list, open PR #482 (Overview is the default tab). The stored brief (server/src/db/seed-brief.ts) renders without any Generate click (AC-37): the seeded summary sentence and the Review focus location src/config.ts:12, which is unique on the Overview. Clicking that location opens the Files changed tab (tab=diff) focused on src/config.ts, whose patch contains stripeKey (AC-16). Never clicks Generate or refresh (that would call an LLM). Uses wait --text before every click, no uppercase SectionLabel assertions. Assumes a freshly-seeded DB where acme/payments-api (PR #482) is the first repo; run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "seeded PR title row is visible" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["wait", "--text", "Adds a token-bucket rate limiter to the public API routes"], "label": "stored brief summary renders without generating" },
+    { "cmd": ["wait", "--text", "src/config.ts:12"], "label": "first Review focus location renders" },
+    { "cmd": ["find", "text", "src/config.ts:12", "click"], "label": "click the Review focus location" },
+    { "cmd": ["wait", "--url", "tab=diff"], "label": "Files changed tab opens" },
+    { "cmd": ["wait", "--text", "stripeKey"], "label": "focused file's patch shows stripeKey" }
+  ]
+}

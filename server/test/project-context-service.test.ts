@@ -53,6 +53,9 @@ class MemStore implements ProjectContextStore {
   async workspaceUsage() {
     return this.usage;
   }
+  async pathsForEnabledAgents(): Promise<string[]> {
+    return [];
+  }
   async pathsForRun(agentId: string, skillIds: string[]) {
     return {
       agentPaths: this.agentPaths.get(agentId) ?? [],

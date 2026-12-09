@@ -20,6 +20,8 @@ export function CodeLine({
   stripe,
   annotationNodes,
   badge,
+  focused,
+  focusSeq,
 }: {
   ln: Line;
   path: string;
@@ -31,7 +33,15 @@ export function CodeLine({
   annotationNodes?: React.ReactNode[];
   /** Severity label shown on the anchor line. */
   badge?: Severity;
+  /** Highlight this line and scroll it to the centre (focus navigation). */
+  focused?: boolean;
+  /** Changes on every new focus request, so the same line scrolls again. */
+  focusSeq?: number;
 }) {
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (focused) rowRef.current?.scrollIntoView({ block: "center" });
+  }, [focused, focusSeq]);
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
 
@@ -49,6 +59,9 @@ export function CodeLine({
 
   return (
     <div
+      ref={rowRef}
+      data-new-line={ln.newNo}
+      data-focused={focused ? "true" : undefined}
       style={cs.rowWrap}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -57,6 +70,7 @@ export function CodeLine({
         style={{
           ...lineRowFor(ln.kind),
           ...(stripe ? { borderLeft: `3px solid ${SEVERITY_STRIPE[stripe]}` } : null),
+          ...(focused ? { outline: "2px solid var(--accent)", outlineOffset: -2 } : null),
         }}
       >
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>

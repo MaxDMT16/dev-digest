@@ -4,7 +4,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile, SmartDiffGroup, SmartDiffRole } from "@devdigest/shared";
-import { DiffViewer, type DiffAnnotationApi, type DiffCommentApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffAnnotationApi, type DiffCommentApi, type DiffFocus } from "@/components/diff-viewer";
 import { DEFAULT_COLLAPSED_ROLES, ROLE_COLOR, ROLE_LABEL_KEY } from "./constants";
 import { flaggedFileCount, joinGroups } from "./helpers";
 import { s } from "./styles";
@@ -17,14 +17,20 @@ interface SmartDiffProps {
   flagged: ReadonlySet<string>;
   commenting?: DiffCommentApi;
   annotations?: DiffAnnotationApi;
+  focus?: DiffFocus | null;
 }
 
-export function SmartDiff({ groups, files, reviewed, flagged, commenting, annotations }: SmartDiffProps) {
+export function SmartDiff({ groups, files, reviewed, flagged, commenting, annotations, focus }: SmartDiffProps) {
   const t = useTranslations("prReview");
   const joined = React.useMemo(() => joinGroups(groups, files), [groups, files]);
   const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>(() =>
     Object.fromEntries(DEFAULT_COLLAPSED_ROLES.map((r) => [r, true])),
   );
+  const focusRole = focus ? joined.find((g) => g.files.some((f) => f.path === focus.path))?.role : undefined;
+  // A focus request expands the collapsed group holding the file (on mount and on every new seq).
+  React.useEffect(() => {
+    if (focusRole) setCollapsed((c) => ({ ...c, [focusRole]: false }));
+  }, [focusRole, focus?.seq]);
   const toggle = (role: SmartDiffRole) => setCollapsed((c) => ({ ...c, [role]: !c[role] }));
 
   return (
@@ -54,7 +60,7 @@ export function SmartDiff({ groups, files, reviewed, flagged, commenting, annota
             </button>
             {open && (
               <div style={s.body}>
-                <DiffViewer files={g.files} commenting={commenting} annotations={annotations} />
+                <DiffViewer files={g.files} commenting={commenting} annotations={annotations} focus={focus} />
               </div>
             )}
           </section>

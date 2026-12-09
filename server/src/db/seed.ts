@@ -18,6 +18,8 @@ import {
   SEED_FILE_FACTS,
   SEED_FILE_RANK,
 } from './seed-repo-intel.js';
+import { SEED_BRIEF } from './seed-brief.js';
+import { PrBriefRecord } from '@devdigest/shared';
 import { INDEXER_VERSION } from '../modules/repo-intel/constants.js';
 
 /** Default provider/model for the built-in reviewer agents. */
@@ -46,6 +48,9 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * Also seeds a hand-written repo-intel index (symbols, references with
  * `declFile`, file facts/ranks, index state) for the same repo so the PR #482
  * Blast Radius block has data (see ./seed-repo-intel.ts); it is idempotent.
+ * Also seeds one stored PR brief (`pr_brief`) for PR #482 (./seed-brief.ts),
+ * inserted outside `if (!pr)` with `onConflictDoNothing` on `pr_id`; its
+ * `head_sha` is read from the PR row. Touches no other table.
  * Later milestones populate the remaining tables (memory, eval, …) once
  * their features are built — they start empty here.
  */
@@ -273,6 +278,16 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       headSha: null,
     })
     .onConflictDoNothing({ target: t.prIntent.prId });
+
+  // ---- PR #482 stored brief (outside `if (!pr)` so existing dev DBs get it).
+  // head_sha comes from the row, so the seeded brief is never stale.
+  await db
+    .insert(t.prBrief)
+    .values({
+      prId: pr!.id,
+      json: PrBriefRecord.parse({ ...SEED_BRIEF, head_sha: pr!.headSha }),
+    })
+    .onConflictDoNothing({ target: t.prBrief.prId });
 
   // ---- repo-intel index for the Blast Radius demo (outside `if (!pr)`; idempotent) ----
   await db

@@ -103,6 +103,52 @@ export const Risks = z.object({
 });
 export type Risks = z.infer<typeof Risks>;
 
+// ---- PR Brief (SPEC-02) ----
+export const ReviewFocusItem = z.object({ file: z.string(), line: z.number().int(), reason: z.string() });
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+/** What the model must return (validated by completeStructured; no .max/.default on purpose). */
+export const BriefModelOutput = z.object({
+  summary: z.string(),
+  risks: z.array(Risk),               // file_refs: "path" | "path:line" | "path:start-end"
+  review_focus: z.array(ReviewFocusItem),
+});
+export type BriefModelOutput = z.infer<typeof BriefModelOutput>;
+
+export const BriefInputName = z.enum(['intent', 'blast_radius', 'documents', 'description', 'changed_files']);
+export type BriefInputName = z.infer<typeof BriefInputName>;
+export const BriefInputState = z.enum(['missing', 'truncated', 'partial']);
+export type BriefInputState = z.infer<typeof BriefInputState>;
+export const BriefInputReason = z.enum([
+  'flag_off', 'index_failed', 'index_partial', 'repo_too_large', 'no_data', 'unavailable', // blast
+  'none_attached', 'no_clone', 'budget',                                                   // documents / trims
+]);
+export type BriefInputReason = z.infer<typeof BriefInputReason>;
+export const BriefInputStatus = z.object({
+  input: BriefInputName,
+  status: BriefInputState,
+  reason: BriefInputReason.nullish(),
+});
+export type BriefInputStatus = z.infer<typeof BriefInputStatus>;
+
+/** Stored in pr_brief.json and returned by both routes. */
+export const PrBriefRecord = z.object({
+  summary: z.string(),
+  risks: z.array(Risk),
+  review_focus: z.array(ReviewFocusItem),
+  inputs: z.array(BriefInputStatus),        // empty = nothing missing/truncated (AC-6)
+  head_sha: z.string().nullable(),
+  model: z.string(),
+  tokens_in: z.number().int().nonnegative().nullable(),
+  tokens_out: z.number().int().nonnegative().nullable(),
+  cost_usd: z.number().nonnegative().nullable(), // null = unknown, never 0 (server/INSIGHTS.md:10)
+  generated_at: z.string(),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;
+
+export const PrBriefResponse = z.object({ brief: PrBriefRecord.nullable(), stale: z.boolean() });
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;
+
 // ---- PR History ----
 export const PrHistoryItem = z.object({
   pr_number: z.number().int(),

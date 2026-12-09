@@ -75,6 +75,7 @@ flowchart TB
     intent["intent<br/>GET · POST /pulls/:id/intent"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff"]
     blast["blast<br/>GET /pulls/:id/blast-radius"]
+    brief["brief<br/>GET · POST /pulls/:id/brief"]
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills (GET · POST · PUT)"]
@@ -162,6 +163,19 @@ reached through them. It reads only the persistent repo-intel index
 missing or incomplete index gives `200` with `degraded: true` and a `reason`. `ref_sha` is the
 indexed commit the line numbers refer to. Spec:
 [../docs/specs/2026-12-05-blast-radius.md](../docs/specs/2026-12-05-blast-radius.md).
+
+## PR Brief
+
+`modules/brief` serves `GET|POST /pulls/:id/brief` (`PrBriefResponse` = `{ brief, stale }`). `GET`
+is a pure read of `pr_brief` (no LLM, GitHub or git); `stale` is true when the PR head moved since
+the brief was generated. `POST` (10/min) makes one structured call with the `risk_brief` model:
+inputs are the title, description, stored intent, blast radius, attached project documents and
+per-file stats with new-side changed ranges (never hunk bodies), under a 12,000-token budget.
+Output is grounded (risks and focus lines must point into the diff or a listed caller) and capped
+(6 risks, 8 focus items) before the single upsert; a failed generation stores nothing and keeps the
+previous brief. Concurrent generations of one PR share one call. Each generation logs one
+`brief: generation` line (model, tokens, cost or `unknown`, duration, attempts, outcome). Spec:
+[specs/2026-12-06-pr-brief.md](specs/2026-12-06-pr-brief.md).
 
 ## Prior PRs
 

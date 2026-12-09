@@ -14,3 +14,4 @@ Specs for this package. When a spec is needed: root [AGENTS.md](../../../AGENTS.
 - [2026-11-29 — e2e: PR Overview intent flow](2026-11-29-pr-overview-intent-flow.md) — `implemented` (behaviour: [server spec](../../../server/specs/2026-11-29-intent-layer.md), UI: [client spec](../../../client/specs/2026-11-29-intent-panel-ui.md))
 - [2026-11-29 — e2e: PR Smart Diff flow](2026-11-29-pr-smart-diff-flow.md) — `implemented` (behaviour: [server spec](../../../server/specs/2026-11-29-smart-diff.md), UI: [client spec](../../../client/specs/2026-11-29-smart-diff-ui.md))
 - [2026-12-05 — e2e: PR Blast Radius flow](../../../docs/specs/2026-12-05-blast-radius.md) — `implemented`
+- [2026-12-06 — e2e: PR Brief flow](../../../server/specs/2026-12-06-pr-brief.md) — `implemented`

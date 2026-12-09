@@ -2,7 +2,7 @@
   "block": {
     "intent": "Intent",
     "blast": "Blast radius",
-    "risks": "Risks",
+    "risks": "Risk areas",
     "history": "PR history"
   },
   "noRisks": "No notable risks flagged.",
@@ -47,5 +47,64 @@
       "rate_limited": "GitHub rate limit reached, so prior PRs could not be loaded. Try again later.",
       "no_files": "This PR has no files to look up prior PRs for."
     }
+  },
+  "card": {
+    "title": "PR Brief",
+    "generate": "Generate brief",
+    "generating": "Generating brief…",
+    "refresh": "Refresh brief",
+    "error": "Couldn't generate the brief.",
+    "retry": "Try again",
+    "missingKey": "Add an API key for the Risk Brief model in Settings to generate a brief.",
+    "stale": "This brief was generated for an earlier commit ({sha}). Refresh to update it.",
+    "cost": "{tokensIn} → {tokensOut} tokens · {cost}",
+    "costUnknown": "cost unknown"
+  },
+  "verdictLine": "Latest review: {verdict} · {findings, plural, one {# finding} other {# findings}}, {blockers, plural, one {# blocker} other {# blockers}}",
+  "verdict": {
+    "approve": "Approve",
+    "request_changes": "Request changes",
+    "comment": "Comment"
+  },
+  "inputs": {
+    "title": "Inputs not fully used",
+    "intent": "Intent",
+    "blast_radius": "Blast radius",
+    "documents": "Project documents",
+    "description": "PR description",
+    "changed_files": "Changed files",
+    "status": {
+      "missing": "missing",
+      "truncated": "truncated",
+      "partial": "partial"
+    },
+    "reason": {
+      "flag_off": "blast radius is turned off",
+      "index_failed": "indexing failed",
+      "index_partial": "index is incomplete",
+      "repo_too_large": "repository is too large",
+      "no_data": "no data available",
+      "unavailable": "unavailable",
+      "none_attached": "no documents attached",
+      "no_clone": "no local clone",
+      "budget": "trimmed to fit the size budget"
+    }
+  },
+  "risks": {
+    "title": "Risk areas",
+    "expand": "Show explanation",
+    "collapse": "Hide explanation",
+    "severity": {
+      "high": "High severity",
+      "medium": "Medium severity",
+      "low": "Low severity"
+    }
+  },
+  "focus": {
+    "title": "Review focus — read these first",
+    "count": "{count}",
+    "empty": "Nothing specific to focus on.",
+    "notInDiff": "File not in this PR's diff",
+    "lineNotShown": "Line {line} of {file} is not shown in this diff"
   }
 }

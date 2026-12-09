@@ -34,6 +34,8 @@
 - 2026-11-29: flow 11 (`11-pr-smart-diff`, spec `docs/specs/2026-11-29-pr-smart-diff-flow.md`) depends on the seed additions for PR #482 (9 files, `patch` on `src/config.ts`; `users.ts` has none). If the seed changes, update it. `wait --text` compares rendered `innerText`, so a label styled with `text-transform: uppercase` (e.g. `SectionLabel`) only matches in capitals; assert on group names and finding titles instead. Executed with `E2E_PG_PORT=5440 E2E_API_PORT=3201 E2E_WEB_PORT=3200 ../scripts/e2e.sh` (port 5433 was taken): 11/11 passed.
 - 2026-12-05: flow 12 added; `../scripts/e2e.sh` passed 12/12 (including 08, 09, 10 after the repo-intel seed was added to `acme/payments-api`). Port 5433 was free this time; lockfile unchanged.
 
+- 2026-12-06: flow 13 (`13-pr-brief`, spec `server/specs/2026-12-06-pr-brief.md`) asserts the SEEDED brief for PR #482 (`server/src/db/seed-brief.ts`): a summary fragment ("Adds a token-bucket rate limiter to the public API routes") and the first Review focus item `src/config.ts:12`, then clicks it and waits for `tab=diff` and `stripeKey`. It never clicks Generate or refresh (no LLM). The text `src/config.ts:12` must stay unique on the Overview (the seeded risk ref is `src/config.ts:13`), and the flow must change together with the seed. `../scripts/e2e.sh` passed 13/13 on default ports (5433 free), lockfile unchanged.
+
 ## Open Questions
 
 - The 2026-11-22 note says all 7 flows passed in the hermetic run, but on 2026-11-28 04 and 05 fail on an unmodified `HEAD` (see above). Is that an `agent-browser` version difference or a render race that CI hides? Adding `wait --text "Add rate limiting to public API endpoints"` before the click in 04 and 05 would remove the race (not done: out of scope for the skills change).

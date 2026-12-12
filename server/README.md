@@ -79,6 +79,7 @@ flowchart TB
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills (GET · POST · PUT)"]
+    evalm["eval<br/>/agents/:id/eval-(cases|runs|summary) · /findings/:id/eval-case-draft · /eval/dashboard"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/(versions|stats)<br/>/skills/import(/preview) · /skills/community"]
   end
   subgraph Intel["Repo intelligence"]
@@ -163,6 +164,30 @@ reached through them. It reads only the persistent repo-intel index
 missing or incomplete index gives `200` with `degraded: true` and a `reason`. `ref_sha` is the
 indexed commit the line numbers refer to. Spec:
 [../docs/specs/2026-12-05-blast-radius.md](../docs/specs/2026-12-05-blast-radius.md).
+
+## Eval pipeline
+
+`modules/eval` (spec [specs/2026-12-12-eval-pipeline.md](specs/2026-12-12-eval-pipeline.md)) scores an
+agent against a dataset of cases (one diff, optional files, PR title/description, `must_find` /
+`must_not_flag` expectations). Every route resolves the agent as (workspace, agent) first: unknown or
+foreign agent is a 404 with no model call.
+
+| Route | Notes |
+|-------|-------|
+| `GET · POST /agents/:id/eval-cases` | list with `dataset_version`; create (409 `eval_case_name_taken` / `eval_case_exists_for_finding`, 422 `eval_invalid_diff`, 413 `payload_too_large`) |
+| `GET · PUT · DELETE /agents/:id/eval-cases/:caseId` | edit/delete of a confirmed case bumps the dataset version |
+| `POST /agents/:id/eval-cases/:caseId/confirm` | draft to confirmed (bumps the dataset version) |
+| `POST /agents/:id/eval-cases/:caseId/run` (10/min) | one model call, stored as the case's `last_result`, no run row; 409 `eval_run_in_progress` |
+| `GET /findings/:id/eval-case-draft` | read-only draft from an accepted/dismissed finding (422 `eval_finding_not_judged`, `eval_agent_unknown`) |
+| `POST /agents/:id/eval-runs` (10/min) | 202 with a `running` summary; background sequential run; 422 `eval_no_cases` / `eval_too_many_cases` (max 20), 409 `eval_run_in_progress` |
+| `GET /agents/:id/eval-runs/:runId` | poll for progress and results |
+| `GET /agents/:id/eval-runs/compare?a&b` | older run is `old`; skill diff, `dataset_mismatch`, `promote` (`is_current_config`, `skill_drift`) |
+| `POST /agents/:id/eval-runs/:runId/promote` | new agent version from the run snapshot; 409 `eval_run_not_completed` / `eval_already_current` |
+| `GET /agents/:id/eval-summary?days=7\|30\|90` | latest/previous completed run, deltas, regressions, runs in the period |
+| `GET /eval/dashboard` | cards for agents with cases (latest completed run + trend), recent runs of any status |
+
+Each case is one uncached, no-retry model call (`Container.llmForEval`) with a 120 s limit; runs left
+`running` by a dead process are marked `failed` (`server_restart`) at boot.
 
 ## PR Brief
 

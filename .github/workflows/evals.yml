@@ -6,8 +6,11 @@
 #
 # Models run through OpenRouter (repo Actions secret OPENROUTER_API_KEY):
 #   skills   → deepseek/deepseek-chat        (content tier, direct call, no proxy)
-#   agents   → deepseek/deepseek-chat        (tool tier, Agent SDK via the bundled LiteLLM proxy)
-#   workflow → deepseek/deepseek-chat        (same)
+#   agents   → google/gemini-3.6-flash       (tool tier, Agent SDK via the bundled LiteLLM proxy)
+#   workflow → google/gemini-3.6-flash       (same)
+# Why not deepseek for the tool tiers: through the proxy deepseek-chat answered without calling tools
+# (no file reads, no subagent dispatch) and ignored repo conventions. Pick a model that has `tools` in
+# OpenRouter's supported_parameters before changing these slugs.
 # The judge uses the same slug as the model under test (the default judge ID is not an OpenRouter slug).
 name: evals
 
@@ -144,8 +147,8 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: deepseek/deepseek-chat
-      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      EVAL_MODEL: google/gemini-3.6-flash
+      EVAL_JUDGE_MODEL: google/gemini-3.6-flash
       OPENROUTER_BASE_URL: http://localhost:4000
       EVAL_QUIET: '1'
       SUITE: ${{ matrix.name }}
@@ -196,8 +199,8 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: deepseek/deepseek-chat
-      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      EVAL_MODEL: google/gemini-3.6-flash
+      EVAL_JUDGE_MODEL: google/gemini-3.6-flash
       OPENROUTER_BASE_URL: http://localhost:4000
       EVAL_QUIET: '1'
     steps:

@@ -173,9 +173,13 @@ workflow cases:
 
 | Model | Content + routing/read traces | Subagent **dispatch** (`Agent`→ `architecture-reviewer`) |
 |-------|------------------------------|-----------------------------------------------------------|
-| `google/gemini-2.5-flash` | ✅ | ✅ **recommended** |
-| `deepseek/deepseek-chat` | ✅ | ❌ does the work inline instead of dispatching |
+| `google/gemini-2.5-flash` | ✅ | ✅ (verified; **no longer listed on OpenRouter**) |
+| `google/gemini-3.6-flash` | ⏳ | ⏳ used by CI for agents/workflow since 2026-12-12; not yet verified here |
+| `deepseek/deepseek-chat` | ✅ | ❌ does the work inline instead of dispatching; via the proxy it also skipped file reads |
 | `openai/gpt-4.1-mini` | ✅ | ❌ |
+
+CI split: `skills` (content tier, direct call) → `deepseek/deepseek-chat`; `agents` and `workflow`
+(tool tiers) → `google/gemini-3.6-flash`. Replace ⏳ with a measured result once CI has run.
 
 **Two caveats for the tool tiers on cheap models:**
 

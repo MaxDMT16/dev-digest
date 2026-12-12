@@ -1,6 +1,6 @@
 # Implementation Plan: Product eval pipeline for reviewer agents (SPEC-03)
 
-Status: approved
+Status: implemented
 Spec: [server/specs/2026-12-12-eval-pipeline.md](../../server/specs/2026-12-12-eval-pipeline.md) (SPEC-03, approved; the client index links to it)
 Branch: `feat/eval-pipeline`. Author: `implementation-planner`. Decisions D1-D13 come from the `/sdd-plan` interview of 2026-12-12. D14-D16 and the confirmation of assumptions A1-A7 came from the user later the same day (2026-12-12). None of them are revisited here.
 

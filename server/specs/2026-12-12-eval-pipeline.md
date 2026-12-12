@@ -1,6 +1,6 @@
 # Spec: Product eval pipeline for reviewer agents
 Spec ID: SPEC-03
-Status: approved
+Status: implemented
 Supersedes: none
 
 Owner spec. The client (FindingCard action, case editor, agent Evals tab, Eval Dashboard, agent eval detail page, Compare modal) links here from its Index. Priorities: **P1** = core user flow, **P2** = required quality and safety, **P3** = design extras.

@@ -11,12 +11,20 @@
 
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:main-stable
+    # Pinned: `main-stable` is a moving tag and a new LiteLLM release already broke CI once (it began
+    # refusing to start without a master key). The digest equals `main-stable` as of 2026-12-12.
+    # To upgrade: pick a release, run the proxy locally + `pnpm eval:workflow`, then bump tag AND digest.
+    image: ghcr.io/berriai/litellm:v1.113.3@sha256:64fa7b0363586fbf7bb4498d602cc41fe1b9419d2dda0851a3ff269ff11a3dbb
     container_name: devdigest-eval-litellm
     ports:
-      - "4000:4000"
+      # Loopback only: the proxy has no master key (see below), so it must not be reachable from
+      # other hosts — it forwards requests with OUR OpenRouter key.
+      - "127.0.0.1:4000:4000"
     environment:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY in the environment}
+      # Current LiteLLM images refuse to start without a master key. This proxy is ephemeral and
+      # loopback-bound, and clients authenticate to it with OPENROUTER_API_KEY, so opt out explicitly.
+      LITELLM_DANGEROUSLY_PERMIT_WEAK_OR_UNSET_MASTER_KEY: "true"
     volumes:
       - ./litellm.config.yaml:/app/config.yaml:ro
     command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]

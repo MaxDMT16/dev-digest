@@ -37,6 +37,23 @@ afterEach(() => {
 
 Temp files and dirs belong in the same `afterEach`: keep the path in a variable shared by the tests and delete it there. Also reset any module-level state or env vars the test set. No test may depend on another test having run first.
 
+Every directory or file a test creates (or points the code at) must be deleted in `afterEach` with `rmSync(dir, { recursive: true, force: true })`. Restoring the env var alone is not enough. Create the directory with `mkdtempSync(path.join(tmpdir(), 'prefix-'))`; do not hand-build a path such as `/tmp/audit-${randomUUID()}`, because a hand-built path is easy to leave behind.
+
+Wrong: the env is restored, the directory is never removed.
+
+```ts
+beforeEach(() => {
+  dir = path.join('/tmp', `audit-${randomUUID()}`);
+  vi.stubEnv('AUDIT_DIR', dir);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+```
+
+Right:
+
 ```ts
 let dir: string;
 
@@ -163,7 +180,7 @@ Self-check before you hand the file over: search the file for `expect(`. For eve
 ## Checklist before finishing
 
 - Clock frozen; no real `Date.now()` / timers.
-- `afterEach` restores timers, mocks, env, globals and deletes temp files/dirs.
+- `afterEach` restores timers, mocks, env, globals and deletes temp files/dirs (`mkdtempSync` in `beforeEach`, `rmSync` in `afterEach`).
 - Only I/O boundaries are replaced; the unit under test is real.
 - LLM goes through `MockLLMProvider`.
 - No snapshots of dynamic output.

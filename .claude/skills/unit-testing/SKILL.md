@@ -7,6 +7,8 @@ description: Rules for writing plain unit tests (`*.test.ts`) in server/, review
 
 Applies to plain, hermetic unit tests. Integration tests (`*.it.test.ts`), component tests (`*.test.tsx`) and e2e flows have their own rules.
 
+**Most-missed rule (section 6): the line directly above every `expect(...)` is a `//` comment.** Not a blank line, not setup code, not a comment two lines up. Write the comment and the `expect` together, as one unit, every time.
+
 ## 1. Fixed clock
 
 Never depend on the real time. Freeze it in the test (or `beforeEach`) and use that instant for every date in the test.
@@ -89,17 +91,45 @@ expect(entry.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3
 
 ## 6. Expected-behaviour comment before every assertion
 
-Each `expect(...)` is preceded by a one-line comment that says the behaviour the test expects (what and why, not a restatement of the code). Every `expect` has its own comment, even when several follow each other. This holds for every single `expect`: each gets its own comment on the line directly above it. One comment over a group of assertions is wrong.
+**Rule: the line directly above every `expect(...)` is a one-line `//` comment** that says the behaviour the test expects (what and why, not a restatement of the code). Every `expect` has its own comment, even when several follow each other. One comment over a group of assertions is wrong.
+
+How to write it: finish the setup and the call under test first (arrange, act), leave one blank line, then write each assertion as a pair, comment first and `expect` right under it, with nothing between them.
 
 ```ts
-// A review of an empty diff yields no findings instead of calling the model.
-expect(result.findings).toEqual([]);
+it('raises a low risk to medium for a critical finding', async () => {
+  const provider = new MockLLMProvider('openai', { structured: { summary: 'Two small issues', risk: 'low' } });
 
-// The model was never called, so no tokens are billed.
-expect(provider.calls).toHaveLength(0);
+  const result = await buildDigest(provider, 'gpt-4.1', [criticalFinding]);
+
+  // A critical input raises the model's low risk to medium.
+  expect(result.risk).toBe('medium');
+
+  // The summary text comes from the model reply unchanged.
+  expect(result.summary).toBe('Two small issues');
+});
 ```
 
-Wrong: one comment for several assertions.
+The most common mistake: the comment is put above the call (act) line instead of above the `expect`. The `expect` then has a blank line above it and no comment, which counts as missing.
+
+Wrong: the comment explains the call, the `expect` below it has no comment of its own.
+
+```ts
+// A merged review is never considered stale.
+const result = isReviewStale(review);
+
+expect(result).toBe(false);
+```
+
+Right: the same test, the comment moved onto the `expect`.
+
+```ts
+const result = isReviewStale(review);
+
+// A merged review is never considered stale, however old it is.
+expect(result).toBe(false);
+```
+
+Wrong: one comment for several assertions, or two `expect`s on the same value back to back under one comment (`item.name` and `item.kind`, `result.risk` and `result.cost`).
 
 ```ts
 // The result is as expected.
@@ -107,7 +137,7 @@ expect(result.risk).toBe('medium');
 expect(result.summary).toBe('Two small issues');
 ```
 
-Wrong: the comment sits above a setup line, so the `expect` right below has none. Also wrong: two `expect`s on the same value or entry back to back under one comment (`item.name` and `item.kind`, `result.risk` and `result.cost`).
+Wrong: a comment above a setup line, so the `expect` right below has none.
 
 ```ts
 // The saved item can be loaded back.
@@ -116,27 +146,19 @@ expect(items).toHaveLength(1);
 expect(items[0].name).toBe('first');
 ```
 
-Right: a comment before each one.
+Right: setup, then a comment directly above each `expect`, including the one that follows immediately.
 
 ```ts
-// A critical input raises the model's low risk to medium.
-expect(result.risk).toBe('medium');
+const items = loadItems();
 
-// The summary text comes from the model reply unchanged.
-expect(result.summary).toBe('Two small issues');
+// Exactly one item was saved.
+expect(items).toHaveLength(1);
+
+// The saved item keeps the name it was created with.
+expect(items[0].name).toBe('first');
 ```
 
-Right: setup first, then the comment directly above the `expect` it explains, and a fresh comment above the next `expect` even though it follows immediately.
-
-```ts
-const entries = readAudit();
-
-// Exactly one entry was written for the single recordAudit call.
-expect(entries).toHaveLength(1);
-
-// The entry keeps the action it was recorded with.
-expect(entries[0].action).toBe('login');
-```
+Self-check before you hand the file over: search the file for `expect(`. For every hit, look at the single line above it. If it does not start with `//`, add the comment. Do this for every test, including short ones and ones inside loops or `it.each`.
 
 ## Checklist before finishing
 
@@ -145,4 +167,4 @@ expect(entries[0].action).toBe('login');
 - Only I/O boundaries are replaced; the unit under test is real.
 - LLM goes through `MockLLMProvider`.
 - No snapshots of dynamic output.
-- Every `expect` has its own expected-behaviour comment on the line above, also inside a run of consecutive `expect`s.
+- Every `expect` has its own expected-behaviour comment on the line directly above it (no blank line between), also inside a run of consecutive `expect`s. I searched the file for `expect(` and checked each one.

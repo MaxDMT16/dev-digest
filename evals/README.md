@@ -179,9 +179,9 @@ workflow cases:
 | `deepseek/deepseek-chat` | ✅ | ❌ does the work inline instead of dispatching; via the proxy it also skipped file reads |
 | `openai/gpt-4.1-mini` | ✅ | ❌ |
 
-CI split: `skills` (content tier, direct call) → `deepseek/deepseek-chat`; `agents` and `workflow`
-(tool tiers) → `anthropic/claude-haiku-5.5` through OpenRouter's Anthropic skin, so no LiteLLM proxy
-step. The proxy (`pnpm proxy:up`) stays available for trying non-Anthropic models locally.
+CI: all three tiers run on `anthropic/claude-haiku-5.5` through OpenRouter's Anthropic skin, so there
+is no LiteLLM proxy step. deepseek-chat was dropped: it skipped tool calls on the tool tiers and left
+half of the per-expect comments out on the content tier. The proxy (`pnpm proxy:up`) stays available for trying non-Anthropic models locally.
 
 **Two caveats for the tool tiers on cheap models:**
 
@@ -533,8 +533,8 @@ Cheap and orthogonal; the `TrendReporter` keeps writing test-level outcome rows 
 | Env var | Default | Meaning |
 |---------|---------|---------|
 | `EVAL_BACKEND` | `subscription` | runner: `subscription` (Claude Code) or `openrouter` — see [Runners](#runners-claude-code-default-vs-openrouter) |
-| `EVAL_MODEL` | `claude-haiku-4-5` on `subscription`; `deepseek/deepseek-chat` on `openrouter` | model under test. Anthropic ID on `subscription`; OpenRouter slug on `openrouter` |
-| `EVAL_JUDGE_MODEL` | `claude-sonnet-5` on `subscription`; `deepseek/deepseek-chat` on `openrouter` | judge model; same slug-format rule as `EVAL_MODEL` |
+| `EVAL_MODEL` | `claude-haiku-4-5` on `subscription`; `anthropic/claude-haiku-5.5` on `openrouter` | model under test. Anthropic ID on `subscription`; OpenRouter slug on `openrouter` |
+| `EVAL_JUDGE_MODEL` | `claude-sonnet-5` on `subscription`; `anthropic/claude-haiku-5.5` on `openrouter` | judge model; same slug-format rule as `EVAL_MODEL` |
 | `OPENROUTER_API_KEY` | — | required when `EVAL_BACKEND=openrouter`; also in `~/.devdigest/secrets.json` |
 | `OPENROUTER_BASE_URL` | OpenRouter | override to point at a local LiteLLM proxy for non-Anthropic tool-tier models |
 | `EVAL_MAX_TURNS` | `8` | max agent turns per case |

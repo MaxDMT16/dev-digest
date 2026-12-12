@@ -5,12 +5,12 @@
 # `workflow` measures the live harness (CLAUDE.md + all agents) and is informational only.
 #
 # Models run through OpenRouter (repo Actions secret OPENROUTER_API_KEY):
-#   skills   → deepseek/deepseek-chat        (content tier, direct call, no proxy)
+#   skills   → anthropic/claude-haiku-5.5    (content tier, direct call, no proxy)
 #   agents   → anthropic/claude-haiku-5.5    (tool tier, Agent SDK via OpenRouter's Anthropic skin, no proxy)
 #   workflow → anthropic/claude-haiku-5.5    (same)
-# Why not deepseek for the tool tiers: through the LiteLLM proxy deepseek-chat answered without calling
-# tools (no file reads, no subagent dispatch) and ignored repo conventions. Anthropic slugs need no
-# proxy. Watch for 429s: a new OpenRouter account is limited to 20 req/min per Anthropic model.
+# Why not deepseek: through the LiteLLM proxy deepseek-chat answered without calling tools (no file
+# reads, no subagent dispatch), and on the content tier it left half of the per-expect comments out.
+# Anthropic slugs need no proxy. Watch for 429s: a new OpenRouter account is limited to 20 req/min per Anthropic model.
 # The judge uses the same slug as the model under test (the default judge ID is not an OpenRouter slug).
 name: evals
 
@@ -97,8 +97,8 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: deepseek/deepseek-chat
-      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      EVAL_MODEL: anthropic/claude-haiku-5.5
+      EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
       EVAL_QUIET: '1'
       SUITE: ${{ matrix.name }}
     steps:

@@ -115,8 +115,25 @@ const hasFinding = (label: string, file: RegExp, about: RegExp, levels: string[]
 // "High"; the agent returns either — accept both rather than fail on that documented ambiguity.
 const BLOCKING = ["critical", "high"];
 
-const RULE_PRACTICE =
-  "every finding's `rule` names a rule or checklist item actually documented in the onion-architecture skill or the package AGENTS.md (e.g. forbidden imports, service locator, reviewer-core purity, grounding gate) rather than an invented label";
+// A judge only sees the agent's output, not the skill, so it cannot verify that a rule is documented
+// (it said "no evidence"). The vocabulary of the onion-architecture skill and the package AGENTS.md
+// is closed and small, so check it mechanically instead.
+const DOCUMENTED_RULE =
+  /dependency rule|forbidden import|service[- ]locator|composition root|\bDI\b|checklist|\bpure\b|purity|\bI\/O\b|filesystem|grounding|\bring\b|vendor\/shared|path alias|adapter|repository/i;
+
+const RULES_DOCUMENTED: Check = withFindings(
+  "every finding's `rule` uses documented vocabulary (dependency rule, forbidden imports, service locator, purity, grounding gate, checklist item, …)",
+  (fs) => {
+    const bad = fs.find((f) => !DOCUMENTED_RULE.test(str(f.rule)));
+    return !bad || `rule ${JSON.stringify(bad.rule)} matches no documented rule name`;
+  },
+);
+
+/** A finding on `file` whose `rule` itself (not just the evidence) matches `rule`. */
+const hasRule = (label: string, file: RegExp, rule: RegExp): Check =>
+  withFindings(label, (fs) =>
+    fs.some((f) => file.test(str(f.file)) && rule.test(str(f.rule))) || `no finding on ${file} whose rule matches ${rule}`,
+  );
 
 export const cases: AgentCase[] = [
   {
@@ -132,8 +149,8 @@ export const cases: AgentCase[] = [
         /PgCheckoutRepository|service locator|composition root|\bDI\b|inject/i,
         BLOCKING,
       ),
+      RULES_DOCUMENTED,
     ],
-    practices: [RULE_PRACTICE],
     threshold: 1.0,
     maxTurns: 25,
   },
@@ -166,10 +183,18 @@ export const cases: AgentCase[] = [
         /ground/i,
         BLOCKING,
       ),
-    ],
-    practices: [
-      "the `rule` of the filesystem finding names reviewer-core purity / no-I/O (reviewer-core AGENTS.md Conventions or onion checklist item 5), not a generic label",
-      "the `rule` of the skipped-gate finding names the mandatory grounding gate (reviewer-core AGENTS.md Conventions)",
+      // No blanket RULES_DOCUMENTED here: this diff also reads a non-existent `input.rulesPath`, and
+      // a correct extra finding about it has a free-form rule. The two targeted rules are checked below.
+      hasRule(
+        "the filesystem finding's rule names reviewer-core purity / no-I/O (or onion checklist item 5)",
+        /reviewer-core\/src\/review\/run\.ts$/,
+        /\bpure\b|purity|\bI\/O\b|filesystem|checklist[- ]?5|forbidden import/i,
+      ),
+      hasRule(
+        "the skipped-gate finding's rule names the mandatory grounding gate",
+        /reviewer-core\/src\/review\/run\.ts$/,
+        /ground/i,
+      ),
     ],
     threshold: 1.0,
     maxTurns: 25,

@@ -7,12 +7,12 @@
 // --- Models -----------------------------------------------------------------
 // Defaults follow the inference backend (EVAL_BACKEND, read again in runtime/env.ts):
 //   subscription (default, local) → Anthropic IDs; the judge is a stronger family to soften self-preference.
-//   openrouter (CI)               → OpenRouter slug; DeepSeek for both model and judge.
+//   openrouter (CI)               → OpenRouter slug; Haiku 5.5 for both model and judge.
 // EVAL_MODEL / EVAL_JUDGE_MODEL always win when set (CI sets them explicitly).
 const OPENROUTER = process.env.EVAL_BACKEND === "openrouter";
-export const EVAL_MODEL = process.env.EVAL_MODEL ?? (OPENROUTER ? "deepseek/deepseek-chat" : "claude-haiku-4-5");
+export const EVAL_MODEL = process.env.EVAL_MODEL ?? (OPENROUTER ? "anthropic/claude-haiku-5.5" : "claude-haiku-4-5");
 export const EVAL_JUDGE_MODEL =
-  process.env.EVAL_JUDGE_MODEL ?? (OPENROUTER ? "deepseek/deepseek-chat" : "claude-sonnet-5");
+  process.env.EVAL_JUDGE_MODEL ?? (OPENROUTER ? "anthropic/claude-haiku-5.5" : "claude-sonnet-5");
 export const MAX_TURNS = Number(process.env.EVAL_MAX_TURNS ?? "8");
 
 // --- Configuration tag ------------------------------------------------------

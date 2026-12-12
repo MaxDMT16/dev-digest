@@ -52,11 +52,19 @@ the artifact → measured lift). All three read the same persisted `results/reco
   skills/agents). The *systemic* tier: does a skill actually **activate**, does a subagent actually
   get **dispatched**, does `CLAUDE.md` change behavior? A content-only eval can't see this.
 
-## Two scorers (both subscription-only)
+## Three scoring tiers (cheapest first)
 
 - `patternMatch(output, expected)` — deterministic substring coverage, no model. Use it as a
   cheap first tier: don't pay the judge for what a substring settles. When a case has a `grounding`
   gate it runs first and must equal `1.0`; the judge is skipped if it fails (cheap-tier economy).
+- `runChecks(output, checks)` (`src/scoring/checks.ts`) — deterministic **predicates** over the output
+  (regex, the TypeScript AST, JSON shape), no model. Each `Check` is `{ name, test(text) }` where
+  `test` returns `true` or a failure string. Runs after `grounding` and before the judge; any failure
+  fails the case, skips the judge (no tokens) and is stored in the record. Helpers: `extractCode`
+  (longest fenced block), `extractJson` (tolerates prose/fences around the JSON),
+  `expectsWithoutComment` / `countExpects` / `afterEachBodies` (vitest test files). **Put everything a
+  regex or AST can settle here; keep `practices` for semantics only** ("covers the grace-period
+  boundary?") — it is stable run to run, free, and names the failing line.
 - `llmJudge(output, practices)` — one structured `query()` → strict JSON, binary PASS/FAIL per
   practice, PASS only with a verbatim evidence quote (the LLM Message Pattern). The judge defaults
   to a **stronger family** (`EVAL_JUDGE_MODEL=claude-sonnet-5`) than the task (`claude-haiku-4-5`)
@@ -360,13 +368,16 @@ export const cases: SkillCase[] = [
       // ...
     ],
     grounding: [],        // optional substrings that must ALL appear before the judge runs
+    checks: [],           // optional deterministic Check[] (no model); ALL must pass, else the judge is skipped
     threshold: 0.6,       // judge score gate
     maxTurns: 8,          // optional
   },
 ];
 ```
 
-`kind`: `quality` (judge) · `grounding` (patternMatch only, must equal 1).
+`kind`: `quality` (judge) · `grounding` (patternMatch only, must equal 1). A case may use `checks` alone
+(no `practices`): then no judge runs. Examples: `skills/unit-testing/unit-testing.cases.ts` (AST checks on the
+generated test file), `agents/architecture-reviewer/architecture-reviewer.cases.ts` (JSON-shape checks).
 
 ### Workflow case (`WorkflowCase`)
 
@@ -388,9 +399,9 @@ export const cases: WorkflowCase[] = [
     prompt: "Explain how pgvector column dimensions work and why a mismatch returns zero rows...",
     skill: "engineering-insights", shouldActivate: false, maxTurns: 4 },
 
-  { kind: "contrast",   name: "CLAUDE.md routes an API-route task to api-contracts doc",
+  { kind: "contrast",   name: "CLAUDE.md routes an API-route task to server/README.md",
     prompt: "I'm about to add POST /reviews/:id/rerun. Follow this repo's conventions...",
-    expectFileRead: "server/docs/api-contracts.md", tools: ["Read", "Grep", "Glob"], maxTurns: 6 },
+    expectFileRead: "server/README.md", tools: ["Read", "Grep", "Glob"], maxTurns: 6 },
 ];
 ```
 
@@ -516,8 +527,8 @@ Cheap and orthogonal; the `TrendReporter` keeps writing test-level outcome rows 
 | Env var | Default | Meaning |
 |---------|---------|---------|
 | `EVAL_BACKEND` | `subscription` | runner: `subscription` (Claude Code) or `openrouter` — see [Runners](#runners-claude-code-default-vs-openrouter) |
-| `EVAL_MODEL` | `claude-haiku-4-5` | model under test. Anthropic ID on `subscription`; OpenRouter slug on `openrouter` |
-| `EVAL_JUDGE_MODEL` | `claude-sonnet-5` | judge model (stronger family); same slug-format rule as `EVAL_MODEL` |
+| `EVAL_MODEL` | `claude-haiku-4-5` on `subscription`; `deepseek/deepseek-chat` on `openrouter` | model under test. Anthropic ID on `subscription`; OpenRouter slug on `openrouter` |
+| `EVAL_JUDGE_MODEL` | `claude-sonnet-5` on `subscription`; `deepseek/deepseek-chat` on `openrouter` | judge model; same slug-format rule as `EVAL_MODEL` |
 | `OPENROUTER_API_KEY` | — | required when `EVAL_BACKEND=openrouter`; also in `~/.devdigest/secrets.json` |
 | `OPENROUTER_BASE_URL` | OpenRouter | override to point at a local LiteLLM proxy for non-Anthropic tool-tier models |
 | `EVAL_MAX_TURNS` | `8` | max agent turns per case |
@@ -537,7 +548,7 @@ Record schema (`schema: 1`):
   "nodeid": "…/onion-architecture.eval.ts > skill:onion-architecture > review flags ...", "label": "...",
   "outcome": true, "score": 0.8, "threshold": 0.6,
   "practices": [ { "practice": "...", "passed": true, "evidence": "verbatim quote" } ],
-  "grounded": 1, "num_turns": 1,
+  "grounded": 1, "checks": { "passed": 6, "total": 6, "failures": [] }, "num_turns": 1,
   "metrics": { "durationMs": 0, "inputTokens": 0, "outputTokens": 0, "toolCallCount": 0 },
   "trace": { "tools": [], "subagents": [], "skills": [], "reads": [] }, "output_file": "..." }
 ```

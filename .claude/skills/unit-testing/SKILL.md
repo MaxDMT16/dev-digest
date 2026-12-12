@@ -80,9 +80,16 @@ The mock records every request in `provider.calls`; assert "no model call" with 
 
 No `toMatchSnapshot()` / `toMatchInlineSnapshot()` on output that contains timestamps, ids, random values, ordering that is not guaranteed, or LLM text. Assert the specific fields that define the behaviour. If you must compare a larger object, normalise or omit the dynamic fields first.
 
+A random id (`randomUUID()`) is checked by its format, never with a bare `toBeTruthy()` and never by an exact value:
+
+```ts
+// The generated id is a UUID v4.
+expect(entry.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+```
+
 ## 6. Expected-behaviour comment before every assertion
 
-Each `expect(...)` is preceded by a one-line comment that says the behaviour the test expects (what and why, not a restatement of the code). This holds for every single `expect`: when several follow each other, each gets its own comment on the line directly above it. One comment over a group of assertions is wrong.
+Each `expect(...)` is preceded by a one-line comment that says the behaviour the test expects (what and why, not a restatement of the code). Every `expect` has its own comment, even when several follow each other. This holds for every single `expect`: each gets its own comment on the line directly above it. One comment over a group of assertions is wrong.
 
 ```ts
 // A review of an empty diff yields no findings instead of calling the model.
@@ -117,6 +124,18 @@ expect(result.risk).toBe('medium');
 
 // The summary text comes from the model reply unchanged.
 expect(result.summary).toBe('Two small issues');
+```
+
+Right: setup first, then the comment directly above the `expect` it explains, and a fresh comment above the next `expect` even though it follows immediately.
+
+```ts
+const entries = readAudit();
+
+// Exactly one entry was written for the single recordAudit call.
+expect(entries).toHaveLength(1);
+
+// The entry keeps the action it was recorded with.
+expect(entries[0].action).toBe('login');
 ```
 
 ## Checklist before finishing

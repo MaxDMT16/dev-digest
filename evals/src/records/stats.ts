@@ -49,6 +49,7 @@ export interface EvalRecord {
   threshold?: number;
   practices: PracticeVerdict[];
   grounded?: number;
+  checks?: { passed: number; total: number; failures: { name: string; detail?: string }[] };
   num_turns: number;
   metrics: { durationMs: number; inputTokens: number; outputTokens: number; toolCallCount: number };
   trace: { tools: string[]; subagents: string[]; skills: string[]; reads: string[] };

@@ -1,16 +1,20 @@
-diff --git a/server/src/modules/blast/score.ts b/server/src/modules/blast/score.ts
-index eeeeeee..fffffff 100644
---- a/server/src/modules/blast/score.ts
-+++ b/server/src/modules/blast/score.ts
-@@ -1,10 +1,12 @@
- export interface BlastRow {
-   id: string;
-   score: number;
- }
-
--export function summarize(rows: BlastRow[]) {
--  return rows.map((r) => ({ id: r.id, score: r.score }));
-+// Renamed locals for readability; behaviour unchanged.
-+export function summarize(rows: BlastRow[]) {
-+  return rows.map((row) => ({ id: row.id, score: row.score }));
- }
+diff --git a/server/src/modules/blast/helpers.ts b/server/src/modules/blast/helpers.ts
+index 73698f9..bfed158 100644
+--- a/server/src/modules/blast/helpers.ts
++++ b/server/src/modules/blast/helpers.ts
+@@ -88,12 +88,12 @@ export function buildBlastRadius(input: BlastInput, opts: BuildBlastOptions): Bl
+       .sort((a, b) => b.rank - a.rank || byText(a.file, b.file) || a.line - b.line);
+ 
+     // Dedup (file, name, viaSymbol): sorted, so the first row is the best-ranked / earliest one.
+-    const seen = new Set<string>();
++    const seenKeys = new Set<string>();
+     const unique: BlastInputCaller[] = [];
+     for (const c of mine) {
+       const key = `${c.file}\u0000${c.symbol}\u0000${c.viaSymbol}`;
+-      if (seen.has(key)) continue;
+-      seen.add(key);
++      if (seenKeys.has(key)) continue;
++      seenKeys.add(key);
+       unique.push(c);
+     }
+ 

@@ -14,6 +14,7 @@ import { skillTask, agentTask, workflowTask } from "../tasks.js";
 import { runClaude, type Result, type RunOptions } from "../runtime/run-claude.js";
 import { patternMatch } from "../scoring/pattern-match.js";
 import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
+import { runChecks, type Check, type CheckReport } from "../scoring/checks.js";
 import { logTrace, logVerdict } from "../logging/log.js";
 import { record } from "../records/record.js";
 
@@ -28,6 +29,12 @@ export interface QualityCase {
   practices?: string[];
   /** Substrings that must ALL appear before the judge runs (cheap-tier gate). */
   grounding?: string[];
+  /**
+   * Deterministic predicates over the output (regex / AST / JSON shape) — no model. ALL must pass;
+   * a failure fails the case and skips the judge. Prefer these over `practices` for anything
+   * mechanically checkable; keep `practices` for semantics only.
+   */
+  checks?: Check[];
   /** Judge score gate (default 0.6). */
   threshold?: number;
   maxTurns?: number;
@@ -94,20 +101,29 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       // finally with whatever accumulated; the asserts happen strictly after. A failing config
       // (e.g. baseline: grounding gate fails, judge skipped) still leaves a record.
       let grounded: number | undefined;
+      let checkReport: CheckReport | undefined;
       let verdict: Verdict | undefined;
       try {
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
         if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
-        if (c.practices?.length && (grounded === undefined || grounded === 1)) {
+        if (c.checks?.length && (grounded === undefined || grounded === 1)) {
+          checkReport = runChecks(result.text, c.checks);
+        }
+        const checksOk = !checkReport || checkReport.failures.length === 0;
+        if (c.practices?.length && checksOk && (grounded === undefined || grounded === 1)) {
           verdict = await llmJudge(result.text, c.practices);
           logVerdict(c.name, verdict);
         }
       } finally {
-        record(c.name, { result, verdict, grounded, threshold });
+        record(c.name, { result, verdict, grounded, checks: checkReport, threshold });
       }
 
       if (grounded !== undefined) {
         expect(grounded, `missing concrete evidence; output:\n${result.text}`).toBe(1);
+      }
+      if (checkReport) {
+        const detail = checkReport.failures.map((f) => `- ${f.name}${f.detail ? `: ${f.detail}` : ""}`).join("\n");
+        expect(checkReport.failures, `deterministic checks failed:\n${detail}\noutput:\n${result.text}`).toEqual([]);
       }
       if (verdict) {
         expect(verdict.score, JSON.stringify(verdict.results)).toBeGreaterThanOrEqual(threshold);

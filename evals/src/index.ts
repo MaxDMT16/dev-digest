@@ -22,6 +22,16 @@ export { skillTask, agentTask, workflowTask } from "./tasks.js";
 export { runClaude, type Result, type RunOptions, type Metrics } from "./runtime/run-claude.js";
 export { patternMatch } from "./scoring/pattern-match.js";
 export { llmJudge, type Verdict } from "./scoring/llm-judge.js";
+export {
+  runChecks,
+  extractCode,
+  extractJson,
+  expectsWithoutComment,
+  countExpects,
+  afterEachBodies,
+  type Check,
+  type CheckReport,
+} from "./scoring/checks.js";
 export { logTrace, logVerdict } from "./logging/log.js";
 export { skillContent, agentContent } from "./artifacts/load.js";
 export { fixtureReader } from "./artifacts/fixture.js";

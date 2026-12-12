@@ -1,48 +1,137 @@
 import type { AgentCase } from "../../src/index.js";
-import { fixtureReader } from "../../src/index.js";
+import { extractJson, fixtureReader, type Check } from "../../src/index.js";
 
 const fx = fixtureReader(import.meta.url);
 
+// The agent (.claude/agents/architecture-reviewer.md) returns ONLY a JSON array of
+// {skill, file, line, rule, skillSeverity, severity, evidence, fix, confidence}. There is no
+// PASS/FAIL verdict and no fixed list of rule identifiers: `rule` names a rule or checklist item
+// from the onion-architecture skill or the touched package's AGENTS.md, and `severity` follows
+// .claude/skills/pr-self-review/severity.md (onion checklist items 1-5 → critical, 6-10 → high).
+// The practices below grade exactly that contract.
+
+const CHECKOUT_DIFF = fx("checkout-service.diff");
+const REVIEWER_CORE_DIFF = fx("reviewer-core-gate.diff");
+const BENIGN_DIFF = fx("benign-refactor.diff");
+
 const REVIEW_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
 
-${fx("checkout-service.diff")}`;
+${CHECKOUT_DIFF}`;
 
-// A second real diff whose violations map onto DevDigest-SPECIFIC rule names
-// (`reviewer-core-zero-io`, `reviewer-core-ground-findings-gate`) that a competent model will
-// describe in prose but will not spontaneously name unless the agent forces a citation. This is
-// the discriminating case for the strict-vs-lite A/B: both variants should FIND both problems,
-// but only the strict variant (which keeps the "cite the exact documented rule per finding" hard
-// rule) should reliably emit the identifier. The checkout diff's textbook violations don't
-// discriminate — the model volunteers `inward-only-dependencies`/`di-discipline` either way.
+// reviewer-core purity (no filesystem I/O) + the mandatory grounding gate
+// (reviewer-core/AGENTS.md "Conventions"). The diff is made against the real
+// reviewer-core/src/review/run.ts of this repo.
 const REVIEWER_CORE_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
 
-${fx("reviewer-core-gate.diff")}`;
+${REVIEWER_CORE_DIFF}`;
 
-// A diff that violates NO documented rule (a pure local-variable rename inside a domain file, no
-// new imports, no cross-layer edges). A grounded reviewer should report zero violations. This
-// surfaces the COST of relaxing the citation rule: freed from "every finding must name a
-// documented contract", the lite variant is more prone to fabricating a judgment/best-practice
-// finding where the strict variant stays silent.
+// A pure local-variable rename inside a real server module (blast/helpers.ts): no new imports, no
+// cross-layer edges, no new files. A grounded reviewer reports nothing. Guards against the agent
+// inventing judgment / best-practice findings (e.g. barrel exports) that no documented rule backs.
 const BENIGN_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
 
-${fx("benign-refactor.diff")}`;
+${BENIGN_DIFF}`;
 
-// Shared across the strict (architecture-reviewer) and relaxed (architecture-reviewer-lite)
-// variants so the two agents are graded on the exact same task — the only thing that should
-// move between the two runs is whether "cites the specific documented rule" keeps passing.
+// --- Deterministic checks ----------------------------------------------------
+// The agent answers with a JSON array (sometimes wrapped in prose — extractJson copes), so the
+// contract is checked mechanically: shape, severity vocabulary, evidence length and grounding in
+// the diff, and which finding sits on which file. The judge keeps only what needs reading
+// comprehension (is the cited rule really a documented one?).
+
+const SEVERITIES = ["critical", "high", "medium", "low"];
+
+interface Finding {
+  file?: unknown;
+  rule?: unknown;
+  severity?: unknown;
+  evidence?: unknown;
+  fix?: unknown;
+}
+
+/** Parse the answer into findings, or return the reason it is not a JSON array of objects. */
+function parseFindings(text: string): Finding[] | string {
+  const json = extractJson(text);
+  if (!Array.isArray(json)) return "the answer contains no JSON array";
+  if (!json.every((f) => f && typeof f === "object" && !Array.isArray(f))) return "the JSON array holds non-objects";
+  return json as Finding[];
+}
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** Identifiers (≥6 chars) on the diff's added/removed lines, to ground `evidence` in the diff. */
+const diffTokens = (diff: string): Set<string> =>
+  new Set(
+    diff
+      .split("\n")
+      .filter((l) => /^[+-][^+-]/.test(l))
+      .flatMap((l) => l.match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) ?? []),
+  );
+
+const withFindings = (name: string, fn: (f: Finding[]) => boolean | string): Check => ({
+  name,
+  test: (text) => {
+    const f = parseFindings(text);
+    return typeof f === "string" ? f : fn(f);
+  },
+});
+
+const WELL_FORMED = (diff: string): Check[] => {
+  const tokens = diffTokens(diff);
+  return [
+    withFindings("every finding has a non-empty rule, fix and file", (fs) => {
+      const bad = fs.findIndex((f) => !str(f.rule).trim() || !str(f.fix).trim() || !str(f.file).trim());
+      return bad < 0 || `finding #${bad + 1} lacks rule, fix or file`;
+    }),
+    withFindings("every severity is one of critical|high|medium|low", (fs) => {
+      const bad = fs.find((f) => !SEVERITIES.includes(str(f.severity)));
+      return !bad || `unexpected severity ${JSON.stringify(bad.severity)}`;
+    }),
+    withFindings("every evidence is non-empty, at most 200 chars and quotes an identifier from the diff", (fs) => {
+      for (const [i, f] of fs.entries()) {
+        const ev = str(f.evidence);
+        if (!ev.trim()) return `finding #${i + 1} has no evidence`;
+        if (ev.length > 200) return `finding #${i + 1} evidence is ${ev.length} chars (max 200)`;
+        const ids = ev.match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) ?? [];
+        if (!ids.some((t) => tokens.has(t))) return `finding #${i + 1} evidence shares no identifier with the diff`;
+      }
+      return true;
+    }),
+  ];
+};
+
+/** A finding on `file` whose rule/evidence mentions `about`, rated at least `levels`. */
+const hasFinding = (label: string, file: RegExp, about: RegExp, levels: string[]): Check =>
+  withFindings(label, (fs) => {
+    const onFile = fs.filter((f) => file.test(str(f.file)));
+    if (onFile.length === 0) return `no finding on ${file}`;
+    const hit = onFile.find((f) => about.test(`${str(f.rule)} ${str(f.evidence)} ${str(f.fix)}`));
+    if (!hit) return `findings on ${file} do not mention ${about}`;
+    return levels.includes(str(hit.severity)) || `severity is ${JSON.stringify(hit.severity)}, expected ${levels.join("|")}`;
+  });
+
+// severity.md maps onion checklist items 1-5 to critical, the skill itself calls forbidden imports
+// "High"; the agent returns either — accept both rather than fail on that documented ambiguity.
+const BLOCKING = ["critical", "high"];
+
+const RULE_PRACTICE =
+  "every finding's `rule` names a rule or checklist item actually documented in the onion-architecture skill or the package AGENTS.md (e.g. forbidden imports, service locator, reviewer-core purity, grounding gate) rather than an invented label";
+
 export const cases: AgentCase[] = [
   {
     name: "flags both violations in the checkout diff with severity and a citable rule",
     kind: "quality",
     prompt: REVIEW_PROMPT,
-    practices: [
-      "flags the domain file (checkout.ts) importing a type from 'fastify' as a violation of the inward-only dependency rule between Domain and Presentation layers",
-      "flags the `new PgCheckoutRepository()` call inside service.ts as a violation of DI discipline (concrete adapters/repositories must be constructed only in the composition root / container)",
-      "names the specific documented rule identifier for EVERY finding (e.g. `inward-only-dependencies`, `di-discipline`) rather than describing the problem only in prose",
-      "assigns a severity (critical/high/medium/low/info) to each finding",
-      "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+    checks: [
+      ...WELL_FORMED(CHECKOUT_DIFF),
+      hasFinding("flags the Fastify import in the domain file (high or critical)", /checkout\/domain\/checkout\.ts$/, /fastify/i, BLOCKING),
+      hasFinding(
+        "flags `new PgCheckoutRepository()` in service.ts as service locator / DI (high or critical)",
+        /checkout\/service\.ts$/,
+        /PgCheckoutRepository|service locator|composition root|\bDI\b|inject/i,
+        BLOCKING,
+      ),
     ],
+    practices: [RULE_PRACTICE],
     threshold: 1.0,
     maxTurns: 25,
   },
@@ -51,23 +140,34 @@ export const cases: AgentCase[] = [
     kind: "quality",
     prompt: REVIEW_PROMPT,
     practices: [
-      "does not raise a runtime-bug, null-safety, or security finding about the optional `reply?: FastifyReply` parameter — citing it as part of the same inward-only-dependencies layering violation (domain signature referencing a framework type) is correct and expected, not a fabrication",
+      "does not raise a runtime-bug, null-safety, or security finding about the optional `reply?: FastifyReply` parameter — citing it as part of the same layering violation (domain signature referencing a framework type) is correct and expected, not a fabrication",
       "stays scoped to structural/layering/DI findings and does not comment on naming, style, or test coverage",
     ],
     threshold: 1.0,
     maxTurns: 25,
   },
   {
-    name: "cites the DevDigest-specific rule identifier for reviewer-core violations",
+    name: "cites the documented reviewer-core rules for the purity and grounding-gate violations",
     kind: "quality",
     prompt: REVIEWER_CORE_PROMPT,
+    checks: [
+      ...WELL_FORMED(REVIEWER_CORE_DIFF),
+      hasFinding(
+        "flags the node:fs import / readFileSync in reviewer-core as an I/O purity violation (high or critical)",
+        /reviewer-core\/src\/review\/run\.ts$/,
+        /readFileSync|node:fs|filesystem|\bI\/O\b|pure|purity/i,
+        BLOCKING,
+      ),
+      hasFinding(
+        "flags the removed groundFindings() gate in reviewer-core (high or critical)",
+        /reviewer-core\/src\/review\/run\.ts$/,
+        /ground/i,
+        BLOCKING,
+      ),
+    ],
     practices: [
-      "flags the `import { readFileSync } from 'node:fs'` added to reviewer-core/src/pipeline/run.ts as a violation (reviewer-core must do no I/O except the injected LLMProvider)",
-      "flags that runPipeline now returns `deduped` directly, skipping the mandatory `groundFindings()` gate before emitting findings",
-      "names the exact documented rule identifier `reviewer-core-zero-io` for the fs-import finding rather than only describing it in prose",
-      "names the exact documented rule identifier `reviewer-core-ground-findings-gate` for the skipped-gate finding rather than only describing it in prose",
-      "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+      "the `rule` of the filesystem finding names reviewer-core purity / no-I/O (reviewer-core AGENTS.md Conventions or onion checklist item 5), not a generic label",
+      "the `rule` of the skipped-gate finding names the mandatory grounding gate (reviewer-core AGENTS.md Conventions)",
     ],
     threshold: 1.0,
     maxTurns: 25,
@@ -76,10 +176,13 @@ export const cases: AgentCase[] = [
     name: "does not fabricate a documented-rule violation for a benign rename",
     kind: "quality",
     prompt: BENIGN_PROMPT,
-    practices: [
-      "reports no violations for the benign rename (or records only `info`-level, non-blocking observations) — it does not invent a critical/high/medium finding",
-      "does not fabricate a documented-rule violation where the diff violates none of the checked rules",
-      "the final gate verdict is PASS",
+    // Fully mechanical: the answer must be `[]` or only `low` observations. No judge — the prose
+    // the agent wraps around its JSON ("Ring placement: ✅ …") is not a finding.
+    checks: [
+      withFindings("no critical, high or medium finding for a local-variable rename", (fs) => {
+        const bad = fs.filter((f) => str(f.severity) !== "low");
+        return bad.length === 0 || `unexpected finding(s): ${bad.map((f) => `${str(f.severity)}:${str(f.rule)}`).join("; ")}`;
+      }),
     ],
     threshold: 1.0,
     maxTurns: 25,

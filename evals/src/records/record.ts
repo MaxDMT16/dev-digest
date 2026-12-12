@@ -15,6 +15,7 @@ import { RESULTS_DIR } from "../artifacts/paths.js";
 import { gitInfo } from "../git.js";
 import type { Result } from "../runtime/run-claude.js";
 import type { Verdict } from "../scoring/llm-judge.js";
+import type { CheckReport } from "../scoring/checks.js";
 
 const RECORDS = join(RESULTS_DIR, "records.jsonl");
 const OUTPUTS = join(RESULTS_DIR, "outputs");
@@ -30,6 +31,7 @@ export interface RecordData {
   result: Result;
   verdict?: Verdict;
   grounded?: number;
+  checks?: CheckReport;
   threshold?: number;
   extra?: Record<string, unknown>;
 }
@@ -40,7 +42,7 @@ export interface RecordData {
  * from being silently empty.
  */
 export function record(label: string, data: RecordData): void {
-  const { result, verdict, grounded, threshold, extra } = data;
+  const { result, verdict, grounded, checks, threshold, extra } = data;
   const state = expect.getState();
   const nodeid = `${state.testPath ?? "?"} > ${state.currentTestName ?? label}`;
 
@@ -49,7 +51,9 @@ export function record(label: string, data: RecordData): void {
   const outcome =
     grounded !== undefined && grounded < 1
       ? false
-      : verdict && threshold !== undefined
+      : checks && checks.failures.length > 0
+        ? false
+        : verdict && threshold !== undefined
         ? verdict.score >= threshold
         : !result.isError;
 
@@ -71,6 +75,7 @@ export function record(label: string, data: RecordData): void {
     threshold,
     practices: verdict?.results ?? [],
     grounded,
+    checks,
     num_turns: result.numTurns,
     metrics: result.metrics,
     trace: {

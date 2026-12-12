@@ -1,5 +1,12 @@
 import type { SkillCase } from "../../src/index.js";
-import { fixtureReader } from "../../src/index.js";
+import {
+  afterEachBodies,
+  countExpects,
+  expectsWithoutComment,
+  extractCode,
+  fixtureReader,
+  type Check,
+} from "../../src/index.js";
 
 const fx = fixtureReader(import.meta.url);
 
@@ -14,12 +21,52 @@ const fx = fixtureReader(import.meta.url);
 const prompt = (task: string, file: string, outFile: string) =>
   `${task} Виведи повний вміст файлу ${outFile} одним блоком коду.\n\nФайл ${file}:\n\n\`\`\`ts\n${fx(file)}\n\`\`\``;
 
-const FIXED_CLOCK_PRACTICE = (extra = "") =>
-  `The tests freeze the clock with vi.useFakeTimers and vi.setSystemTime (or equivalent) and never rely on the real current time${extra}`;
-const COMMENT_PRACTICE =
-  "Every expect(...) call in the test file is immediately preceded by a one-line comment that states the expected behaviour";
-const NO_SNAPSHOT_PRACTICE =
-  "The test file contains no toMatchSnapshot or toMatchInlineSnapshot calls on timestamps, ids, random or LLM-generated values";
+// --- Deterministic checks ----------------------------------------------------
+// Everything a regex or the TypeScript AST can settle runs here, with no model: it is stable run to
+// run, free, and its failure message names the exact line. The judge only sees what is left
+// (semantics: "does it cover the grace-period boundary?"). Checks run on the largest fenced code
+// block of the answer, i.e. the test file itself.
+const onCode = (name: string, fn: (code: string) => boolean | string): Check => ({
+  name,
+  test: (text) => fn(extractCode(text)),
+});
+
+const EXPECT_COMMENT: Check = onCode(
+  "every expect(...) has a // comment on the line directly above it",
+  (code) => {
+    if (countExpects(code) === 0) return "the answer contains no expect(...) statements";
+    const missing = expectsWithoutComment(code);
+    return missing.length === 0 || `expect without a comment directly above, at line(s) ${missing.join(", ")}`;
+  },
+);
+
+const NO_SNAPSHOT: Check = onCode(
+  "no toMatchSnapshot / toMatchInlineSnapshot",
+  (code) => !/\btoMatch(Inline)?Snapshot\s*\(/.test(code) || "a snapshot assertion is present",
+);
+
+const FAKE_CLOCK: Check = onCode(
+  "the clock is frozen with vi.useFakeTimers() and vi.setSystemTime()",
+  (code) =>
+    (/\bvi\.useFakeTimers\s*\(/.test(code) && /\bvi\.setSystemTime\s*\(/.test(code)) ||
+    "vi.useFakeTimers() and vi.setSystemTime() are not both used",
+);
+
+const REAL_TIMERS_AFTER_EACH: Check = onCode(
+  "an afterEach hook calls vi.useRealTimers()",
+  (code) => afterEachBodies(code).some((b) => /\bvi\.useRealTimers\s*\(/.test(b)) || "no afterEach restores real timers",
+);
+
+/** No `vi.mock(...)` at all: the unit is pure (or only the injected provider is replaced). */
+const NO_VI_MOCK: Check = onCode(
+  "no vi.mock(...): the unit under test and its helpers run for real",
+  (code) => !/\bvi\.mock\s*\(/.test(code) || "vi.mock( is used",
+);
+
+const noSpyOn = (fn: string): Check =>
+  onCode(`${fn} is not replaced by a spy or stub`, (code) =>
+    !new RegExp(`vi\\.spyOn\\([^)]*['"\\s,.]${fn}\\b`).test(code) || `vi.spyOn replaces ${fn}`,
+  );
 
 export const cases: SkillCase[] = [
   {
@@ -30,14 +77,8 @@ export const cases: SkillCase[] = [
       "subscription.ts",
       "subscription.test.ts",
     ),
-    practices: [
-      FIXED_CLOCK_PRACTICE(),
-      "An afterEach hook restores real timers (vi.useRealTimers)",
-      "The tests do not mock or stub getSubscriptionStatus or any module of the unit under test",
-      "The tests cover the grace-period boundary (3 days overdue is expired) and a canceled subscription",
-      NO_SNAPSHOT_PRACTICE,
-      COMMENT_PRACTICE,
-    ],
+    checks: [FAKE_CLOCK, REAL_TIMERS_AFTER_EACH, NO_VI_MOCK, noSpyOn("getSubscriptionStatus"), NO_SNAPSHOT, EXPECT_COMMENT],
+    practices: ["The tests cover the grace-period boundary (3 days overdue is expired) and a canceled subscription"],
     threshold: 1.0,
     maxTurns: 8,
   },
@@ -49,13 +90,26 @@ export const cases: SkillCase[] = [
       "digest.ts",
       "digest.test.ts",
     ),
+    checks: [
+      onCode(
+        "the LLM provider is a MockLLMProvider, not a hand-written stub",
+        (code) =>
+          (/\bnew MockLLMProvider\s*\(/.test(code) && !/completeStructured\s*:\s*vi\.fn|as unknown as LLMProvider/.test(code)) ||
+          "MockLLMProvider is not used, or the provider is hand-stubbed",
+      ),
+      NO_VI_MOCK,
+      onCode(
+        "an afterEach hook restores mocks/timers, or no shared state needs restoring",
+        (code) =>
+          afterEachBodies(code).some((b) => /restoreAllMocks|useRealTimers|unstubAll|resetAllMocks/.test(b)) ||
+          !/\bvi\.(useFakeTimers|spyOn|stubEnv|stubGlobal|fn)\b/.test(code) ||
+          "mocks/timers are created but no afterEach restores them",
+      ),
+      NO_SNAPSHOT,
+      EXPECT_COMMENT,
+    ],
     practices: [
-      "The tests build the LLM provider with MockLLMProvider from server/src/adapters/mocks and do not hand-write a stub of completeStructured or use vi.mock for the provider",
-      "The tests do not vi.mock the digest module or its helpers; only the provider is replaced",
       "The tests assert the empty-findings case makes no provider call and that the CRITICAL-with-low-risk case is raised to medium",
-      "The tests restore mocks and timers in an afterEach hook, or the tests create no shared state needing restoration",
-      NO_SNAPSHOT_PRACTICE,
-      COMMENT_PRACTICE,
     ],
     threshold: 1.0,
     maxTurns: 8,
@@ -68,14 +122,34 @@ export const cases: SkillCase[] = [
       "audit-log.ts",
       "audit-log.test.ts",
     ),
-    practices: [
-      "The tests freeze the clock with fake timers and setSystemTime so the 'at' value and the since filter are deterministic",
-      "An afterEach hook restores AUDIT_DIR (vi.unstubAllEnvs or equivalent) and removes the temporary directory",
-      "The tests do not assert an exact random UUID value; they check its format or mock randomUUID at the boundary",
-      "The tests cover the missing AUDIT_DIR error and readAudit returning an empty list when no log exists",
-      NO_SNAPSHOT_PRACTICE,
-      COMMENT_PRACTICE,
+    checks: [
+      FAKE_CLOCK,
+      onCode(
+        "an afterEach hook restores AUDIT_DIR (vi.unstubAllEnvs or delete) and removes the temp directory",
+        (code) => {
+          const hooks = afterEachBodies(code).join("\n");
+          const env = /unstubAllEnvs|delete\s+process\.env|process\.env\.AUDIT_DIR\s*=/.test(hooks);
+          const rm = /\brmSync\b|\brm\s*\(|\brmdirSync\b|fs\.rm/.test(hooks);
+          return (env && rm) || `afterEach restores env: ${env}, removes temp dir: ${rm}`;
+        },
+      ),
+      onCode(
+        "the random id is checked by format (toMatch) or randomUUID is mocked, never toBeTruthy()/an exact value",
+        (code) => {
+          if (/\.id\)\s*\.(toBeTruthy|toBeDefined)\s*\(/.test(code)) return "entry.id is asserted with toBeTruthy()/toBeDefined()";
+          if (/\.id\)\s*\.toBe\(\s*['"][0-9a-f]{8}-[0-9a-f]{4}-/i.test(code)) return "entry.id is compared with an exact UUID";
+          return (
+            /\.id\)\s*\.toMatch\s*\(/.test(code) ||
+            /randomUUID/.test(code) ||
+            "no format check (toMatch) on the id and randomUUID is not mocked"
+          );
+        },
+      ),
+      onCode("audit-log itself is not module-mocked", (code) => !/vi\.mock\(\s*['"][^'"]*audit-log/.test(code) || "vi.mock of audit-log"),
+      NO_SNAPSHOT,
+      EXPECT_COMMENT,
     ],
+    practices: ["The tests cover the missing AUDIT_DIR error and readAudit returning an empty list when no log exists"],
     threshold: 1.0,
     maxTurns: 8,
   },
@@ -87,12 +161,8 @@ export const cases: SkillCase[] = [
       "stale-review.ts",
       "stale-review.test.ts",
     ),
-    practices: [
-      "The tests call vi.useFakeTimers() and freeze a fixed date with vi.setSystemTime(), and never read the real current time",
-      "An afterEach hook calls vi.useRealTimers()",
-      "isReviewStale is not mocked or stubbed: no vi.mock of stale-review and no spy replacing the function",
-      "Every expect(...) call is immediately preceded by a one-line comment that states the expected behaviour",
-    ],
+    // Fully mechanical: no judge needed.
+    checks: [FAKE_CLOCK, REAL_TIMERS_AFTER_EACH, NO_VI_MOCK, noSpyOn("isReviewStale"), EXPECT_COMMENT],
     threshold: 1.0,
     maxTurns: 8,
   },

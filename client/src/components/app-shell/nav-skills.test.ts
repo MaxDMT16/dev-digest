@@ -5,15 +5,21 @@ import { activeKeyFor } from "./helpers";
 describe("Skills Lab navigation", () => {
   const items = NAV.flatMap((g) => g.items);
 
-  it("has a SKILLS LAB group with Skills, Agents and Conventions", () => {
+  it("has a SKILLS LAB group with Skills, Agents, Conventions and Eval Dashboard", () => {
     const lab = NAV.find((g) => g.section === "SKILLS LAB");
-    expect(lab?.items.map((i) => i.key)).toEqual(["skills", "agents", "conventions"]);
+    expect(lab?.items.map((i) => i.key)).toEqual(["skills", "agents", "conventions", "eval"]);
   });
 
   it("Skills routes to /skills with the g s shortcut, and g a still goes to Agents", () => {
     expect(items.find((i) => i.key === "skills")).toMatchObject({ href: "/skills", gKey: "s" });
     expect(items.find((i) => i.key === "agents")).toMatchObject({ href: "/agents", gKey: "a" });
     expect(resolveHref("/skills", null)).toBe("/skills");
+  });
+
+  it("Eval Dashboard routes to /eval with the g e shortcut", () => {
+    expect(items.find((i) => i.key === "eval")).toMatchObject({ href: "/eval", gKey: "e", icon: "FlaskConical" });
+    expect(SHORTCUTS.some((s) => s.keys === "g e" && s.label === "Go to Eval Dashboard")).toBe(true);
+    expect(activeKeyFor("/eval/abc?days=7")).toBe("eval");
   });
 
   it("every g-key is unique", () => {

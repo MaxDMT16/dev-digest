@@ -31,6 +31,7 @@ flowchart TD
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions"]
+  EVAL["/eval<br/>eval dashboard"] --> AGENTEVAL["/eval/:agentId?days=<br/>runs · trend · compare · promote"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -38,6 +39,8 @@ flowchart TD
   CONVENTIONS -->|"GET/PATCH /repos/:id/conventions · POST /repos/:id/conventions/extract<br/>PATCH /repos/:id/conventions/:conventionId"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /skills/import · /skills/community"| API
+  EVAL -->|"GET /eval/dashboard"| API
+  AGENTEVAL -->|"GET /agents/:id/eval-summary · /eval-runs/:runId · /eval-runs/compare<br/>POST /agents/:id/eval-runs · /eval-runs/:runId/promote"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 

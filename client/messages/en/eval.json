@@ -133,7 +133,7 @@
   },
   "dashboard": {
     "title": "Eval Dashboard",
-    "subtitle": "Regression harness for your reviewer agents",
+    "subtitle": "Regression harness across all reviewer agents · pick an agent to see its runs",
     "loading": "Loading eval metrics…",
     "empty": "No agents yet.",
     "cases": "{count, plural, one {# case} other {# cases}}",
@@ -151,8 +151,20 @@
       "citation": "Citation",
       "pass": "Pass",
       "cost": "Cost",
-      "status": "Status"
-    }
+      "status": "Status",
+      "dataset": "Dataset"
+    },
+    "breadcrumbLab": "Skills Lab",
+    "agentsHeading": "Agents",
+    "recentRunsAll": "Recent eval runs · all agents",
+    "lastRun": "Last run v{version} · {date} · {passed}/{total} pass",
+    "emptyTitle": "No eval cases yet",
+    "emptyBody": "Create eval cases for an agent (Agent editor, Evals tab) and they appear here.",
+    "openAgent": "Open eval details of {name}",
+    "recallShort": "Recall",
+    "precisionShort": "Prec",
+    "citationShort": "Cite",
+    "trendLabel": "{metric} trend"
   },
   "detail": {
     "back": "All agents",
@@ -173,7 +185,26 @@
     "compare": "Compare",
     "compareHint": "Select exactly two runs to compare.",
     "runFailed": "This run failed: {reason}",
-    "noRunsInPeriod": "No runs in this period."
+    "noRunsInPeriod": "No runs in this period.",
+    "breadcrumbLab": "Skills Lab",
+    "breadcrumbDashboard": "Eval Dashboard",
+    "trend": "Metric trend",
+    "chartNeedsTwo": "At least two completed runs in this period are needed for the trend chart.",
+    "recentRuns": "Recent runs",
+    "viewResults": "Show results of run {date}",
+    "results": "Results · v{version}",
+    "noResults": "This run has no case results.",
+    "loadingRun": "Loading run…",
+    "agentNotFound": "This agent could not be found.",
+    "runStatus": {
+      "running": "running",
+      "failed": "failed"
+    },
+    "table": {
+      "dataset": "Dataset",
+      "invalid": "Invalid cit.",
+      "cost": "Cost"
+    }
   },
   "compare": {
     "title": "Compare runs",
@@ -195,7 +226,20 @@
     "metricChange": "{metric}: {from} → {to}",
     "promote": "Promote v{version}",
     "alreadyCurrent": "already the current configuration",
-    "close": "Close"
+    "close": "Close",
+    "titleVersions": "Compare runs · v{old} → v{new}",
+    "subtitle": "Old prompt vs new — metric deltas and prompt diff on the {cases}-case gold set",
+    "promptDiff": "System prompt diff",
+    "legendOld": "v{version} (old)",
+    "legendNew": "v{version} (new)",
+    "deltaUp": "up {value}",
+    "deltaDown": "down {value}",
+    "deltaNone": "no comparison available",
+    "loading": "Loading comparison…",
+    "loadError": "Could not compare these runs.",
+    "added": "added",
+    "removed": "removed",
+    "metricCitation": "Citation"
   },
   "promote": {
     "title": "Promote v{version}",

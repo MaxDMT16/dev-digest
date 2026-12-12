@@ -1,11 +1,16 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
+import evalMessages from "../../../../../../../../messages/en/eval.json";
 import { FindingCard } from "./FindingCard";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const FINDING: FindingRecord = {
   id: "f1",
@@ -78,5 +83,74 @@ describe("FindingCard compact", () => {
     expect(onAction).toHaveBeenCalledWith("accept");
     fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
     expect(onAction).toHaveBeenCalledWith("dismiss");
+  });
+});
+
+describe("FindingCard: Turn into eval case", () => {
+  it("is disabled with the hint until the finding is accepted or dismissed, and mounts nothing", () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded onAction={() => {}} />);
+    const btn = screen.getByRole("button", { name: "Turn into eval case" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAccessibleDescription("Accept or dismiss first");
+    expect(screen.getByText("Accept or dismiss first")).toBeInTheDocument();
+    fireEvent.click(btn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("opens the editor only on click (accepted or dismissed), keeps keys inside it and returns focus on close", async () => {
+    const fetchSpy = vi.fn(async (_url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        agent: { id: "a1", name: "Security Reviewer" },
+        existing_case: null,
+        draft: {
+          name: "hardcoded-stripe-key",
+          draft: false,
+          source_finding_id: "f1",
+          inputs: { diff: "+x", files: [], pr_title: "", pr_description: "" },
+          expectations: [],
+        },
+        missing_patch: false,
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const shortcut = vi.fn();
+    document.addEventListener("keydown", shortcut);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const accepted: FindingRecord = { ...FINDING, accepted_at: "2026-12-12T10:00:00Z" };
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={{ prReview: messages, eval: evalMessages }}>
+          <FindingCard f={accepted} defaultExpanded onAction={() => {}} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    const btn = screen.getByRole("button", { name: "Turn into eval case" });
+    expect(btn).toBeEnabled();
+    expect(screen.queryByText("Accept or dismiss first")).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(btn);
+    const name = await screen.findByLabelText(/^Name/);
+    await waitFor(() => expect(name).toHaveValue("hardcoded-stripe-key"));
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toContain("/findings/f1/eval-case-draft");
+
+    // AC-83: a key typed in the dialog does not reach page shortcuts.
+    fireEvent.keyDown(name, { key: "a" });
+    expect(shortcut).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Turn into eval case" })).toHaveFocus());
+    document.removeEventListener("keydown", shortcut);
+
+    // Dismissed findings are also eligible.
+    cleanup();
+    renderWithIntl(<FindingCard f={{ ...FINDING, dismissed_at: "2026-12-12T10:00:00Z" }} defaultExpanded />);
+    expect(screen.getByRole("button", { name: "Turn into eval case" })).toBeEnabled();
   });
 });

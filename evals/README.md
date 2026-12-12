@@ -174,12 +174,14 @@ workflow cases:
 | Model | Content + routing/read traces | Subagent **dispatch** (`Agent`→ `architecture-reviewer`) |
 |-------|------------------------------|-----------------------------------------------------------|
 | `google/gemini-2.5-flash` | ✅ | ✅ (verified; **no longer listed on OpenRouter**) |
-| `google/gemini-3.6-flash` | ⏳ | ⏳ used by CI for agents/workflow since 2026-12-12; not yet verified here |
+| `google/gemini-3.6-flash` | ⏳ | ⏳ tried briefly in CI; not verified here |
+| `anthropic/claude-haiku-5.5` | ⏳ | ⏳ used by CI for agents/workflow (Anthropic skin, no proxy); replace ⏳ once measured |
 | `deepseek/deepseek-chat` | ✅ | ❌ does the work inline instead of dispatching; via the proxy it also skipped file reads |
 | `openai/gpt-4.1-mini` | ✅ | ❌ |
 
 CI split: `skills` (content tier, direct call) → `deepseek/deepseek-chat`; `agents` and `workflow`
-(tool tiers) → `google/gemini-3.6-flash`. Replace ⏳ with a measured result once CI has run.
+(tool tiers) → `anthropic/claude-haiku-5.5` through OpenRouter's Anthropic skin, so no LiteLLM proxy
+step. The proxy (`pnpm proxy:up`) stays available for trying non-Anthropic models locally.
 
 **Two caveats for the tool tiers on cheap models:**
 

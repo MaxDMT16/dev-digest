@@ -6,11 +6,11 @@
 #
 # Models run through OpenRouter (repo Actions secret OPENROUTER_API_KEY):
 #   skills   → deepseek/deepseek-chat        (content tier, direct call, no proxy)
-#   agents   → google/gemini-3.6-flash       (tool tier, Agent SDK via the bundled LiteLLM proxy)
-#   workflow → google/gemini-3.6-flash       (same)
-# Why not deepseek for the tool tiers: through the proxy deepseek-chat answered without calling tools
-# (no file reads, no subagent dispatch) and ignored repo conventions. Pick a model that has `tools` in
-# OpenRouter's supported_parameters before changing these slugs.
+#   agents   → anthropic/claude-haiku-5.5    (tool tier, Agent SDK via OpenRouter's Anthropic skin, no proxy)
+#   workflow → anthropic/claude-haiku-5.5    (same)
+# Why not deepseek for the tool tiers: through the LiteLLM proxy deepseek-chat answered without calling
+# tools (no file reads, no subagent dispatch) and ignored repo conventions. Anthropic slugs need no
+# proxy. Watch for 429s: a new OpenRouter account is limited to 20 req/min per Anthropic model.
 # The judge uses the same slug as the model under test (the default judge ID is not an OpenRouter slug).
 name: evals
 
@@ -147,9 +147,8 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: google/gemini-3.6-flash
-      EVAL_JUDGE_MODEL: google/gemini-3.6-flash
-      OPENROUTER_BASE_URL: http://localhost:4000
+      EVAL_MODEL: anthropic/claude-haiku-5.5
+      EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
       EVAL_QUIET: '1'
       SUITE: ${{ matrix.name }}
     steps:
@@ -168,10 +167,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
-
-      # DeepSeek is not an Anthropic slug: the Agent SDK needs the LiteLLM translating proxy.
-      - name: Start LiteLLM proxy
-        run: pnpm proxy:up
 
       - name: Run agent evals
         run: pnpm exec vitest run "agents/$SUITE"
@@ -199,9 +194,8 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: google/gemini-3.6-flash
-      EVAL_JUDGE_MODEL: google/gemini-3.6-flash
-      OPENROUTER_BASE_URL: http://localhost:4000
+      EVAL_MODEL: anthropic/claude-haiku-5.5
+      EVAL_JUDGE_MODEL: anthropic/claude-haiku-5.5
       EVAL_QUIET: '1'
     steps:
       - uses: actions/checkout@v4
@@ -217,9 +211,6 @@ jobs:
           cache-dependency-path: evals/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
-
-      - name: Start LiteLLM proxy
-        run: pnpm proxy:up
 
       - name: Run workflow evals
         run: pnpm eval:workflow

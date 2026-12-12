@@ -8,9 +8,8 @@ import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { EvalAgentSummary } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { useStartEvalRun } from "@/lib/hooks/evals";
-import { describeApiError, formatEvalCost } from "@/lib/eval";
-import { ApiError } from "@/lib/api";
+import { useStartEvalRun } from "@/lib/hooks";
+import { apiErrorText, describeApiError, formatEvalCost } from "@/lib/eval";
 import { useToast } from "@/lib/toast";
 
 export interface RunEvalButtonProps {
@@ -40,9 +39,8 @@ export function RunEvalButton({ agentId, summary, label, kind = "secondary" }: R
       onError: (err) => {
         setConfirming(false);
         const view = describeApiError(err);
-        // The cap in eval_too_many_cases is only known to the server: show its message.
-        const serverText = view.key === "eval_too_many_cases" && err instanceof ApiError ? err.message : null;
-        toast.error(serverText ?? (view.key ? t(`errors.${view.key}`) : (view.message ?? t("errors.generic"))));
+        // Codes the client has no message for (eval_too_many_cases) show the server's own text.
+        toast.error(apiErrorText(t, view));
       },
     });
   };

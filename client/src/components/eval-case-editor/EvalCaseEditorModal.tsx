@@ -7,10 +7,9 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Skeleton } from "@devdigest/ui";
 import { FocusTrapModal } from "@/components/focus-trap";
-import { useAgent } from "@/lib/hooks/agents";
-import { useEvalCase, useEvalCaseDraft } from "@/lib/hooks";
+import { useAgent, useEvalCase, useEvalCaseDraft } from "@/lib/hooks";
 import { EvalCaseEditorForm } from "./EvalCaseEditorForm";
-import { describeApiError } from "@/lib/eval";
+import { apiErrorText, describeApiError } from "@/lib/eval";
 import { emptyInitial, initialFromCase, initialFromDraft, type EditorInitial } from "./helpers";
 import { s } from "./styles";
 
@@ -73,7 +72,7 @@ export function EvalCaseEditorModal({ mode, onClose }: EvalCaseEditorModalProps)
     return (
       <Shell title={t("editor.fromFindingTitle")} onClose={onClose} onRetry={e.retryable ? () => void failed.refetch() : undefined}>
         <div role="alert" style={s.alert}>
-          {e.key ? t(`errors.${e.key}`, { max: 20, confirmed: 0 }) : e.message}
+          {apiErrorText(t, e)}
         </div>
       </Shell>
     );

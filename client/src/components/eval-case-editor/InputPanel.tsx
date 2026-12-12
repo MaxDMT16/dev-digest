@@ -4,8 +4,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, IconBtn, Tabs } from "@devdigest/ui";
-import type { EvalCaseFile } from "@devdigest/shared";
-import type { FormValues } from "./helpers";
+import { newFormFile, type FormFile, type FormValues } from "./helpers";
 import { s } from "./styles";
 
 type TabKey = "diff" | "files" | "meta";
@@ -24,7 +23,7 @@ export function InputPanel({
   const t = useTranslations("eval");
   const [tab, setTab] = React.useState<TabKey>("diff");
 
-  const setFile = (i: number, patch: Partial<EvalCaseFile>) =>
+  const setFile = (i: number, patch: Partial<FormFile>) =>
     onChange({ files: values.files.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
 
   return (
@@ -68,7 +67,7 @@ export function InputPanel({
             <div style={{ ...s.muted, marginBottom: 8 }}>{t("editor.filesHint")}</div>
             <div style={{ maxHeight: 300, overflow: "auto", paddingRight: 2 }}>
               {values.files.map((f, i) => (
-                <div key={i} style={s.fileRow}>
+                <div key={f.id} style={s.fileRow}>
                   <div style={s.fileHead}>
                     <input
                       aria-label={t("editor.filePath")}
@@ -97,7 +96,7 @@ export function InputPanel({
               kind="secondary"
               size="sm"
               icon="Plus"
-              onClick={() => onChange({ files: [...values.files, { path: "", content: "" }] })}
+              onClick={() => onChange({ files: [...values.files, newFormFile()] })}
             >
               {t("editor.addFile")}
             </Button>

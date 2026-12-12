@@ -121,8 +121,19 @@ export interface ApiErrorView {
   /** i18n key under `errors.` when the code is known, otherwise the raw server message (409/422 only). */
   key: string | null;
   message: string | null;
+  /** Primitive values of the server's `details` object (e.g. `{ max, confirmed }`), for message placeholders. */
+  details?: Record<string, string | number>;
   /** True for failures a retry can fix (network, 5xx without a known code); false for 4xx and known codes. */
   retryable: boolean;
+}
+
+function primitiveDetails(details: unknown): Record<string, string | number> | undefined {
+  if (typeof details !== "object" || details === null || Array.isArray(details)) return undefined;
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(details)) {
+    if (typeof v === "string" || typeof v === "number") out[k] = v;
+  }
+  return out;
 }
 
 /** Maps a failed request to the field it belongs to and a translatable key. */
@@ -130,10 +141,20 @@ export function describeApiError(err: unknown): ApiErrorView {
   if (err instanceof ApiError) {
     const code = err.status === 413 ? "payload_too_large" : err.code;
     const field = (code && FIELD_BY_CODE[code]) || "general";
-    if (code && KNOWN_CODES.has(code)) return { field, key: code, message: null, retryable: false };
+    if (code && KNOWN_CODES.has(code)) return { field, key: code, message: null, details: primitiveDetails(err.details), retryable: false };
     if (err.status === 409 || err.status === 422) return { field, key: null, message: err.message, retryable: false };
     const retryable = err.status === 0 || err.status >= 500;
     return { field: "general", key: "generic", message: null, retryable };
   }
   return { field: "general", key: "generic", message: null, retryable: true };
+}
+
+/** Translator shape of `useTranslations("eval")` that `apiErrorText` needs. */
+export type EvalTranslator = (key: string, values?: Record<string, string | number>) => string;
+
+/** User-facing text of a described API error: the `errors.<key>` message (with the server's details as
+    placeholders), else the raw server message, else the generic error text. */
+export function apiErrorText(t: EvalTranslator, view: ApiErrorView): string {
+  if (view.key) return t(`errors.${view.key}`, view.details);
+  return view.message ?? t("errors.generic");
 }

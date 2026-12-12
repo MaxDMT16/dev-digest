@@ -8,6 +8,7 @@ import {
   caseStatus,
   expectationChip,
   formatEvalCost,
+  apiErrorText,
   describeApiError,
 } from "./eval";
 import { ApiError } from "./api";
@@ -93,5 +94,17 @@ describe("describeApiError", () => {
     expect(describeApiError(new ApiError("nope", 500, "config_error"))).toMatchObject({ key: "config_error", retryable: false });
     expect(describeApiError(new ApiError("nf", 404))).toMatchObject({ key: "generic", retryable: false });
     expect(describeApiError(new Error("x"))).toMatchObject({ key: "generic", retryable: true });
+  });
+});
+
+describe("apiErrorText", () => {
+  const t = (key: string, values?: Record<string, string | number>) => `${key}${values ? JSON.stringify(values) : ""}`;
+
+  it("uses the errors.<key> message with the server's details, else the raw message, else generic", () => {
+    const withDetails = describeApiError(new ApiError("x", 422, "eval_finding_not_judged", { max: 20, confirmed: 25, nested: {} }));
+    expect(apiErrorText(t, withDetails)).toBe('errors.eval_finding_not_judged{"max":20,"confirmed":25}');
+    expect(apiErrorText(t, describeApiError(new ApiError("x", 422, "eval_finding_not_judged")))).toBe("errors.eval_finding_not_judged");
+    expect(apiErrorText(t, describeApiError(new ApiError("raw text", 422, "other")))).toBe("raw text");
+    expect(apiErrorText(t, describeApiError(new Error("x")))).toBe("errors.generic");
   });
 });

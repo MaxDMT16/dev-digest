@@ -80,10 +80,20 @@ export function initialFromDraft(d: EvalCaseDraft): EditorInitial {
   };
 }
 
+/** A file row in the form: the client-side `id` keeps React keys stable while rows are edited or removed.
+    It is stripped before anything is sent (`toBody`). */
+export type FormFile = EvalCaseFile & { id: string };
+
+let fileSeq = 0;
+export function newFormFile(file: EvalCaseFile = { path: "", content: "" }): FormFile {
+  fileSeq += 1;
+  return { ...file, id: `file-${fileSeq}` };
+}
+
 export interface FormValues {
   name: string;
   diff: string;
-  files: EvalCaseFile[];
+  files: FormFile[];
   prTitle: string;
   prDescription: string;
   expectedText: string;
@@ -93,7 +103,7 @@ export function initialValues(i: EditorInitial): FormValues {
   return {
     name: i.name,
     diff: i.diff,
-    files: i.files,
+    files: i.files.map((f) => newFormFile(f)),
     prTitle: i.prTitle,
     prDescription: i.prDescription,
     expectedText: JSON.stringify(i.expectations, null, 2),
@@ -125,4 +135,35 @@ export function toBody(
     },
     expectations,
   };
+}
+
+/** True when another stored case of the agent already uses `name` (compared trimmed). */
+export function isNameTaken(
+  cases: ReadonlyArray<Pick<EvalCase, "id" | "name">>,
+  storedId: string | null,
+  name: string,
+): boolean {
+  return cases.some((c) => c.id !== storedId && c.name.trim() === name.trim());
+}
+
+/** i18n key of the name validation message, or null when the name is fine. */
+export function nameErrorKey(name: string, taken: boolean): string | null {
+  if (name.trim() === "") return "editor.nameRequired";
+  if (taken) return "errors.eval_case_name_taken";
+  return null;
+}
+
+/** i18n key of the hint next to "Run case" explaining why it is disabled, or null when it can run. */
+export function runCaseHintKey(state: { storedId: string | null; dirty: boolean; activeRun: boolean }): string | null {
+  if (!state.storedId) return "editor.runHintNew";
+  if (state.dirty) return "editor.runHintDirty";
+  if (state.activeRun) return "editor.runHintActive";
+  return null;
+}
+
+/** i18n key of the modal title. */
+export function editorTitleKey(storedId: string | null, kind: "new" | "edit" | "finding"): string {
+  if (storedId || kind === "edit") return "editor.editTitle";
+  if (kind === "finding") return "editor.fromFindingTitle";
+  return "editor.newTitle";
 }

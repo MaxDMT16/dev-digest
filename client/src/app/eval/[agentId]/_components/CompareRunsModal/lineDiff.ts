@@ -1,4 +1,4 @@
-/* line-diff.ts — pure LCS line diff, used by the Compare modal to show a system prompt change. */
+/* lineDiff.ts — pure LCS line diff, used by the Compare modal to show a system prompt change. */
 
 export type DiffLine = { kind: "same" | "add" | "del"; text: string };
 

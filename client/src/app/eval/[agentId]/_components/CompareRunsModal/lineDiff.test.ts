@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lineDiff } from "./line-diff";
+import { lineDiff } from "./lineDiff";
 
 describe("lineDiff", () => {
   it("marks identical input as all same and empty input as empty", () => {

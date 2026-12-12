@@ -14,8 +14,18 @@ import { EvalsTab } from "./_components/EvalsTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
 
+type TabComponent = React.ComponentType<{ agent: Agent }>;
+
+const TAB_BODIES: Record<string, TabComponent> = {
+  config: ConfigTab,
+  skills: SkillsTab,
+  context: ContextTab,
+  evals: EvalsTab,
+};
+
 export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; onTab: (t: string) => void }) {
   const t = useTranslations("agents");
+  const Body = Object.hasOwn(TAB_BODIES, tab) ? TAB_BODIES[tab]! : ConfigTab;
   const tabs = TABS.map((tb) => ({ key: tb.key, label: t(tb.labelKey), icon: tb.icon }));
   return (
     <div style={s.wrap}>
@@ -23,15 +33,7 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
         <Tabs tabs={tabs} value={tab} onChange={onTab} pad="0 24px" />
       </div>
       <div style={s.body}>
-        {tab === "skills" ? (
-          <SkillsTab agent={agent} />
-        ) : tab === "context" ? (
-          <ContextTab agent={agent} />
-        ) : tab === "evals" ? (
-          <EvalsTab agent={agent} />
-        ) : (
-          <ConfigTab agent={agent} />
-        )}
+        <Body agent={agent} />
       </div>
     </div>
   );

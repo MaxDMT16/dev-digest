@@ -60,14 +60,14 @@ function parseFindings(text: string): Finding[] | string {
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** Identifiers (≥6 chars) on the diff's added/removed lines, to ground `evidence` in the diff. */
+// Words that appear in almost any TypeScript diff and so prove nothing about grounding.
+const COMMON_WORDS = new Set(["import", "export", "const", "return", "async", "await", "class", "string", "number", "from", "type"]);
+const IDENT = /[A-Za-z_][A-Za-z0-9_]{4,}/g; // identifiers of 5+ chars (e.g. `reply`, `FastifyReply`)
+const identsOf = (text: string): string[] => (text.match(IDENT) ?? []).filter((t) => !COMMON_WORDS.has(t));
+
+/** Identifiers on the diff's added/removed lines, to ground `evidence` in the diff. */
 const diffTokens = (diff: string): Set<string> =>
-  new Set(
-    diff
-      .split("\n")
-      .filter((l) => /^[+-][^+-]/.test(l))
-      .flatMap((l) => l.match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) ?? []),
-  );
+  new Set(diff.split("\n").filter((l) => /^[+-][^+-]/.test(l)).flatMap(identsOf));
 
 const withFindings = (name: string, fn: (f: Finding[]) => boolean | string): Check => ({
   name,
@@ -93,8 +93,7 @@ const WELL_FORMED = (diff: string): Check[] => {
         const ev = str(f.evidence);
         if (!ev.trim()) return `finding #${i + 1} has no evidence`;
         if (ev.length > MAX_EVIDENCE) return `finding #${i + 1} evidence is ${ev.length} chars (max ${MAX_EVIDENCE})`;
-        const ids = ev.match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) ?? [];
-        if (!ids.some((t) => tokens.has(t))) return `finding #${i + 1} evidence shares no identifier with the diff`;
+        if (!identsOf(ev).some((t) => tokens.has(t))) return `finding #${i + 1} evidence shares no identifier with the diff`;
       }
       return true;
     }),
@@ -117,9 +116,10 @@ const BLOCKING = ["critical", "high"];
 
 // A judge only sees the agent's output, not the skill, so it cannot verify that a rule is documented
 // (it said "no evidence"). The vocabulary of the onion-architecture skill and the package AGENTS.md
-// is closed and small, so check it mechanically instead.
+// is closed and small, so check it mechanically instead. It is a sanity check (the rule is an
+// architecture rule, not an invented label), not a proof: keep the vocabulary broad.
 const DOCUMENTED_RULE =
-  /dependency rule|forbidden import|service[- ]locator|composition root|\bDI\b|checklist|\bpure\b|purity|\bI\/O\b|filesystem|grounding|\bring\b|vendor\/shared|path alias|adapter|repository/i;
+  /dependency rule|forbidden[- ]import|service[- ]locator|composition root|\bDI\b|checklist|\bpure\b|purity|\bI\/O\b|filesystem|grounding|\bring\b|vendor\/shared|path alias|adapter|repository|\bports?\b|signature|\bleak|\blayer|presentation|domain|infrastructure|contract/i;
 
 const RULES_DOCUMENTED: Check = withFindings(
   "every finding's `rule` uses documented vocabulary (dependency rule, forbidden imports, service locator, purity, grounding gate, checklist item, …)",

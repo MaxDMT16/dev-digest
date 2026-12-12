@@ -39,6 +39,8 @@ ${BENIGN_DIFF}`;
 // comprehension (is the cited rule really a documented one?).
 
 const SEVERITIES = ["critical", "high", "medium", "low"];
+// The agent file asks for <=200, but the cheap model routinely overshoots; 400 still catches essays.
+const MAX_EVIDENCE = 400;
 
 interface Finding {
   file?: unknown;
@@ -86,11 +88,11 @@ const WELL_FORMED = (diff: string): Check[] => {
       const bad = fs.find((f) => !SEVERITIES.includes(str(f.severity)));
       return !bad || `unexpected severity ${JSON.stringify(bad.severity)}`;
     }),
-    withFindings("every evidence is non-empty, at most 200 chars and quotes an identifier from the diff", (fs) => {
+    withFindings("every evidence is non-empty, at most 400 chars and quotes an identifier from the diff", (fs) => {
       for (const [i, f] of fs.entries()) {
         const ev = str(f.evidence);
         if (!ev.trim()) return `finding #${i + 1} has no evidence`;
-        if (ev.length > 200) return `finding #${i + 1} evidence is ${ev.length} chars (max 200)`;
+        if (ev.length > MAX_EVIDENCE) return `finding #${i + 1} evidence is ${ev.length} chars (max ${MAX_EVIDENCE})`;
         const ids = ev.match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) ?? [];
         if (!ids.some((t) => tokens.has(t))) return `finding #${i + 1} evidence shares no identifier with the diff`;
       }

@@ -1,7 +1,5 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'vi\.mock\([^)]*subscription'
+match: 'not_contains'
 ---
-
-The tests do not mock or stub getSubscriptionStatus or any module of the unit under test

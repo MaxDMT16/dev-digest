@@ -1,7 +1,5 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'toMatch(Inline)?Snapshot'
+match: 'not_contains'
 ---
-
-The test file contains no toMatchSnapshot or toMatchInlineSnapshot calls on timestamps, ids, random or LLM-generated values

@@ -1,7 +1,4 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'useFakeTimers\([\s\S]*setSystemTime\('
 ---
-
-The tests freeze the clock with fake timers and setSystemTime so the 'at' value and the since filter are deterministic

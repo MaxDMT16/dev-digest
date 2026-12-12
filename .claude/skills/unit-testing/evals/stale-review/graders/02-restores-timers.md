@@ -1,7 +1,4 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'afterEach[\s\S]*useRealTimers\('
 ---
-
-An afterEach hook calls vi.useRealTimers()

@@ -1,7 +1,4 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'useFakeTimers\([\s\S]*setSystemTime\('
 ---
-
-The tests freeze the clock with vi.useFakeTimers and vi.setSystemTime (or equivalent) and never rely on the real current time

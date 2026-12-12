@@ -1,7 +1,5 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'vi\.mock\([^)]*digest'
+match: 'not_contains'
 ---
-
-The tests do not vi.mock the digest module or its helpers; only the provider is replaced

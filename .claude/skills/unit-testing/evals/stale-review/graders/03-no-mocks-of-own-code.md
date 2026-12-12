@@ -1,7 +1,5 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: regex
+pattern: 'vi\.mock\([^)]*stale-review'
+match: 'not_contains'
 ---
-
-isReviewStale is not mocked or stubbed: no vi.mock of stale-review and no spy replacing the function

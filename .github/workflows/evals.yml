@@ -6,8 +6,8 @@
 #
 # Models run through OpenRouter (repo Actions secret OPENROUTER_API_KEY):
 #   skills   → deepseek/deepseek-chat        (content tier, direct call, no proxy)
-#   agents   → anthropic/claude-haiku-4.5    (tool tier, Agent SDK via OpenRouter's Anthropic skin)
-#   workflow → anthropic/claude-haiku-4.5
+#   agents   → deepseek/deepseek-chat        (tool tier, Agent SDK via the bundled LiteLLM proxy)
+#   workflow → deepseek/deepseek-chat        (same)
 # The judge uses the same slug as the model under test (the default judge ID is not an OpenRouter slug).
 name: evals
 
@@ -144,8 +144,9 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: anthropic/claude-haiku-4.5
-      EVAL_JUDGE_MODEL: anthropic/claude-haiku-4.5
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      OPENROUTER_BASE_URL: http://localhost:4000
       EVAL_QUIET: '1'
       SUITE: ${{ matrix.name }}
     steps:
@@ -164,6 +165,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm typecheck
+
+      # DeepSeek is not an Anthropic slug: the Agent SDK needs the LiteLLM translating proxy.
+      - name: Start LiteLLM proxy
+        run: pnpm proxy:up
 
       - name: Run agent evals
         run: pnpm exec vitest run "agents/$SUITE"
@@ -191,8 +196,9 @@ jobs:
     env:
       EVAL_BACKEND: openrouter
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      EVAL_MODEL: anthropic/claude-haiku-4.5
-      EVAL_JUDGE_MODEL: anthropic/claude-haiku-4.5
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      OPENROUTER_BASE_URL: http://localhost:4000
       EVAL_QUIET: '1'
     steps:
       - uses: actions/checkout@v4
@@ -208,6 +214,9 @@ jobs:
           cache-dependency-path: evals/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Start LiteLLM proxy
+        run: pnpm proxy:up
 
       - name: Run workflow evals
         run: pnpm eval:workflow

@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -51,5 +52,34 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the element that opened it", () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          {open && (
+            <ConfirmDialog
+              title="T"
+              message="M"
+              confirmLabel="Yes"
+              cancelLabel="No"
+              onConfirm={() => undefined}
+              onCancel={() => setOpen(false)}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "Open" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("button", { name: "No" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

@@ -2,7 +2,24 @@
    All hooks build on `apiFetch`. Errors are normalized to ApiError so the
    error-UX taxonomy (toast/inline/full-screen) can branch on status. */
 
-import type { BlastRadius, PrBriefResponse, PrHistory, SmartDiff } from "@devdigest/shared";
+import type {
+  BlastRadius,
+  EvalAgentSummary,
+  EvalCase,
+  EvalCaseCreateBody,
+  EvalCaseDraft,
+  EvalCaseList,
+  EvalCaseResult,
+  EvalCaseUpdateBody,
+  EvalDashboard,
+  EvalPromoteResult,
+  EvalRunComparison,
+  EvalRunDetail,
+  EvalRunSummary,
+  PrBriefResponse,
+  PrHistory,
+  SmartDiff,
+} from "@devdigest/shared";
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001";
@@ -83,4 +100,46 @@ export const api = {
   getPrBrief: (prId: string) => apiFetch<PrBriefResponse>(`/pulls/${prId}/brief`),
   /** POST /pulls/:id/brief — generates (and stores) a new brief; the only call that costs tokens. */
   generatePrBrief: (prId: string) => apiFetch<PrBriefResponse>(`/pulls/${prId}/brief`, { method: "POST" }),
+  /* ---- Eval pipeline (SPEC-03) ---- */
+  /** GET /agents/:id/eval-cases */
+  listEvalCases: (agentId: string) => apiFetch<EvalCaseList>(`/agents/${agentId}/eval-cases`),
+  /** POST /agents/:id/eval-cases */
+  createEvalCase: (agentId: string, body: EvalCaseCreateBody) =>
+    apiFetch<EvalCase>(`/agents/${agentId}/eval-cases`, { method: "POST", body: JSON.stringify(body) }),
+  /** GET /agents/:id/eval-cases/:caseId */
+  getEvalCase: (agentId: string, caseId: string) =>
+    apiFetch<EvalCase>(`/agents/${agentId}/eval-cases/${caseId}`),
+  /** PUT /agents/:id/eval-cases/:caseId */
+  updateEvalCase: (agentId: string, caseId: string, body: EvalCaseUpdateBody) =>
+    apiFetch<EvalCase>(`/agents/${agentId}/eval-cases/${caseId}`, { method: "PUT", body: JSON.stringify(body) }),
+  /** DELETE /agents/:id/eval-cases/:caseId (204) */
+  deleteEvalCase: (agentId: string, caseId: string) =>
+    apiFetch<void>(`/agents/${agentId}/eval-cases/${caseId}`, { method: "DELETE" }),
+  /** POST /agents/:id/eval-cases/:caseId/confirm — draft → confirmed. */
+  confirmEvalCase: (agentId: string, caseId: string) =>
+    apiFetch<EvalCase>(`/agents/${agentId}/eval-cases/${caseId}/confirm`, { method: "POST" }),
+  /** POST /agents/:id/eval-cases/:caseId/run — one model call. */
+  runEvalCase: (agentId: string, caseId: string) =>
+    apiFetch<EvalCaseResult>(`/agents/${agentId}/eval-cases/${caseId}/run`, { method: "POST" }),
+  /** GET /findings/:id/eval-case-draft — read-only. */
+  getEvalCaseDraft: (findingId: string) => apiFetch<EvalCaseDraft>(`/findings/${findingId}/eval-case-draft`),
+  /** POST /agents/:id/eval-runs — starts a run (202). */
+  startEvalRun: (agentId: string) =>
+    apiFetch<EvalRunSummary>(`/agents/${agentId}/eval-runs`, { method: "POST" }),
+  /** GET /agents/:id/eval-runs/:runId */
+  getEvalRun: (agentId: string, runId: string) =>
+    apiFetch<EvalRunDetail>(`/agents/${agentId}/eval-runs/${runId}`),
+  /** GET /agents/:id/eval-runs/compare?a&b */
+  compareEvalRuns: (agentId: string, a: string, b: string) =>
+    apiFetch<EvalRunComparison>(
+      `/agents/${agentId}/eval-runs/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`,
+    ),
+  /** POST /agents/:id/eval-runs/:runId/promote */
+  promoteEvalRun: (agentId: string, runId: string) =>
+    apiFetch<EvalPromoteResult>(`/agents/${agentId}/eval-runs/${runId}/promote`, { method: "POST" }),
+  /** GET /agents/:id/eval-summary?days= */
+  getEvalSummary: (agentId: string, days: 7 | 30 | 90) =>
+    apiFetch<EvalAgentSummary>(`/agents/${agentId}/eval-summary?days=${days}`),
+  /** GET /eval/dashboard */
+  getEvalDashboard: () => apiFetch<EvalDashboard>("/eval/dashboard"),
 };

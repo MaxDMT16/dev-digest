@@ -241,6 +241,95 @@ export class AgentsRepository {
     });
   }
 
+  /**
+   * Eval "Promote" (SPEC-03 A6): write version N+1 from a run's config snapshot in
+   * ONE transaction. Updates provider/model/system_prompt/version; when
+   * `skillIds !== null` replaces `agent_skills` with the snapshot ids that exist in
+   * the workspace (order = index, enabled) and keeps the other currently linked
+   * skills appended as disabled; `null` leaves the links alone. Older
+   * `agent_versions` rows are never touched. Returns undefined for an unknown agent.
+   */
+  async promoteConfig(
+    workspaceId: string,
+    agentId: string,
+    cfg: { provider: Provider; model: string; systemPrompt: string; skillIds: string[] | null },
+  ): Promise<{ version: number; skippedSkillIds: string[] } | undefined> {
+    return this.db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(t.agents)
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, agentId)));
+      if (!existing) return undefined;
+
+      const version = existing.version + 1;
+      const [row] = await tx
+        .update(t.agents)
+        .set({ provider: cfg.provider, model: cfg.model, systemPrompt: cfg.systemPrompt, version })
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, agentId)))
+        .returning();
+
+      const skipped: string[] = [];
+      if (cfg.skillIds !== null) {
+        const wanted = [...new Set(cfg.skillIds)];
+        const found =
+          wanted.length === 0
+            ? []
+            : await tx
+                .select({ id: t.skills.id })
+                .from(t.skills)
+                .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, wanted)));
+        const inWs = new Set(found.map((r) => r.id));
+        const keep = wanted.filter((id) => inWs.has(id));
+        skipped.push(...wanted.filter((id) => !inWs.has(id)));
+
+        const current = await tx
+          .select({ skillId: t.agentSkills.skillId })
+          .from(t.agentSkills)
+          .where(eq(t.agentSkills.agentId, agentId))
+          .orderBy(asc(t.agentSkills.order));
+        const keepSet = new Set(keep);
+        const others = current.map((c) => c.skillId).filter((id) => !keepSet.has(id));
+
+        await tx.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+        const items = [
+          ...keep.map((skillId) => ({ skillId, enabled: true })),
+          ...others.map((skillId) => ({ skillId, enabled: false })),
+        ];
+        if (items.length > 0) {
+          await tx
+            .insert(t.agentSkills)
+            .values(items.map((it, i) => ({ agentId, skillId: it.skillId, order: i, enabled: it.enabled })));
+        }
+      }
+
+      const links = await tx
+        .select({ skillId: t.agentSkills.skillId })
+        .from(t.agentSkills)
+        .where(eq(t.agentSkills.agentId, agentId))
+        .orderBy(asc(t.agentSkills.order));
+
+      await tx
+        .insert(t.agentVersions)
+        .values({
+          agentId,
+          version,
+          configJson: {
+            provider: row!.provider,
+            model: row!.model,
+            system_prompt: row!.systemPrompt,
+            output_schema: row!.outputSchema,
+            strategy: row!.strategy,
+            ci_fail_on: row!.ciFailOn,
+            repo_intel: row!.repoIntel,
+            skills: links.map((l) => l.skillId),
+          },
+        })
+        .onConflictDoNothing();
+
+      return { version, skippedSkillIds: skipped };
+    });
+  }
+
   /** How many of `skillIds` exist in this workspace (to reject foreign/unknown ids). */
   async countSkillsInWorkspace(workspaceId: string, skillIds: string[]): Promise<number> {
     if (skillIds.length === 0) return 0;

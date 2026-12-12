@@ -1,0 +1,80 @@
+import { describe, it, expect } from "vitest";
+import {
+  formatMetric,
+  formatDeltaPp,
+  parseExpectations,
+  insertSkeleton,
+  FINDING_SKELETON,
+  caseStatus,
+  expectationChip,
+  formatEvalCost,
+} from "./eval";
+
+describe("formatMetric / formatDeltaPp", () => {
+  it("shows n/a for null (AC-37), rounded percent otherwise", () => {
+    expect(formatMetric(null, "n/a")).toBe("n/a");
+    expect(formatMetric(0, "n/a")).toBe("0%");
+    expect(formatMetric(0.824, "n/a")).toBe("82%");
+    expect(formatDeltaPp(0.04)).toBe("+4pp");
+    expect(formatDeltaPp(-0.02)).toBe("-2pp");
+    expect(formatDeltaPp(0)).toBe("0pp");
+    expect(formatDeltaPp(null)).toBeNull();
+  });
+});
+
+describe("parseExpectations", () => {
+  it("accepts a valid list and the empty list (AC-12)", () => {
+    expect(parseExpectations("[]")).toEqual({ ok: true, value: [] });
+    const r = parseExpectations(JSON.stringify([FINDING_SKELETON]));
+    expect(r.ok).toBe(true);
+  });
+
+  it("names the issue path (AC-13)", () => {
+    const bad = JSON.stringify([{ kind: "must_find", file: "a.ts", start_line: 5, end_line: 2 }]);
+    expect(parseExpectations(bad)).toEqual({
+      ok: false,
+      reason: "[0].end_line: end_line must not be below start_line",
+    });
+    const r = parseExpectations(JSON.stringify([{ kind: "nope", file: "a", start_line: 1 }]));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.reason.startsWith("[0].kind")).toBe(true);
+  });
+
+  it("reports malformed JSON and a non-array", () => {
+    expect(parseExpectations("{").ok).toBe(false);
+    expect(parseExpectations("{}").ok).toBe(false);
+  });
+});
+
+describe("insertSkeleton (AC-14)", () => {
+  it("appends to an existing array and starts one for blank or broken text", () => {
+    const once = insertSkeleton("");
+    expect(JSON.parse(once)).toEqual([FINDING_SKELETON]);
+    expect(parseExpectations(once).ok).toBe(true);
+    expect(JSON.parse(insertSkeleton(once))).toHaveLength(2);
+    expect(JSON.parse(insertSkeleton("[oops"))).toEqual([FINDING_SKELETON]);
+  });
+});
+
+describe("caseStatus / expectationChip / formatEvalCost", () => {
+  it("derives the case status", () => {
+    expect(caseStatus({ draft: true, last_result: null })).toBe("draft");
+    expect(caseStatus({ draft: false, last_result: null })).toBe("never_run");
+    const last = { status: "fail" } as never;
+    expect(caseStatus({ draft: false, last_result: last })).toBe("fail");
+  });
+
+  it("builds the chip text", () => {
+    expect(expectationChip([])).toBe("empty []");
+    expect(
+      expectationChip([{ kind: "must_find", file: "a", start_line: 1, severity: "CRITICAL", category: "security" }]),
+    ).toBe("CRITICAL · security");
+  });
+
+  it("prints unknown for null, never $0, and a prefix when partial", () => {
+    expect(formatEvalCost(null, false, "unknown")).toBe("unknown");
+    expect(formatEvalCost(null, true, "unknown")).toBe("unknown");
+    expect(formatEvalCost(0.23, false, "unknown")).toBe("$0.230");
+    expect(formatEvalCost(0.23, true, "unknown")).toBe("≥$0.230");
+  });
+});

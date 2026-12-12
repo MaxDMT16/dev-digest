@@ -347,3 +347,69 @@ describe("EvalCaseEditorModal: containment and keyboard", () => {
     document.removeEventListener("keydown", shortcut);
   });
 });
+
+describe("EvalCaseEditorModal: loading, errors and matching help", () => {
+  it("AC-79: shows skeletons while the finding draft or the edited case is loading", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    renderEditor({ kind: "finding", findingId: "f1" });
+    const first = screen.getByRole("status", { name: "Loading case…" });
+    expect(first.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText(/^Name/)).not.toBeInTheDocument();
+    cleanup();
+
+    renderEditor({ kind: "edit", agentId: "a1", caseId: "c1" });
+    const second = screen.getByRole("status", { name: "Loading case…" });
+    expect(second.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("AC-80: a failed draft load shows an alert with Retry that refetches, and Close still works", async () => {
+    let fail = true;
+    handlers["GET /findings/f1/eval-case-draft"] = () =>
+      fail
+        ? { status: 500, body: errorBody("internal", "boom") }
+        : {
+            body: {
+              agent: { id: "a1", name: "Security Reviewer" },
+              existing_case: null,
+              draft: { name: "retried-draft", draft: true, source_finding_id: "f1", inputs: { diff: DIFF, files: [], pr_title: "", pr_description: "" }, expectations: [] },
+              missing_patch: false,
+            },
+          };
+    renderEditor({ kind: "finding", findingId: "f1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getAllByRole("button", { name: "Close" }).length).toBeGreaterThan(0);
+    fail = false;
+    const before = calls.filter((c) => c.path.includes("eval-case-draft")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByDisplayValue("retried-draft")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.includes("eval-case-draft")).length).toBeGreaterThan(before);
+  });
+
+  it("AC-80: a failed case load in edit mode offers Retry, but 422 eval_finding_not_judged does not", async () => {
+    handlers["GET /agents/a1/eval-cases/c1"] = () => ({ status: 503, body: errorBody("unavailable", "down") });
+    renderEditor({ kind: "edit", agentId: "a1", caseId: "c1" });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    cleanup();
+
+    handlers["GET /findings/f1/eval-case-draft"] = () => ({ status: 422, body: errorBody("eval_finding_not_judged", "x") });
+    renderEditor({ kind: "finding", findingId: "f1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Accept or dismiss first");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("shows the matching limitations in a disclosure next to the expected output", async () => {
+    renderEditor({ kind: "new", agentId: "a1" });
+    const summary = await screen.findByText("How matching works");
+    expect(summary.tagName).toBe("SUMMARY");
+    for (const line of [
+      "A different problem on the same lines counts as a match.",
+      "Line numbers drift when a diff changes; edit the expectation to follow.",
+      "An issue spanning several files needs one expectation per file.",
+      "Severity, category and title are not compared.",
+      "One overlapping finding can satisfy several expectations.",
+    ]) {
+      expect(screen.getByText(line)).toBeInTheDocument();
+    }
+  });
+});

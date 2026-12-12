@@ -7,7 +7,6 @@ import type {
   EvalCaseCreateBody,
   EvalExpectation,
 } from "@devdigest/shared";
-import { ApiError } from "@/lib/api";
 
 export interface EditorInitial {
   agentId: string;
@@ -126,42 +125,4 @@ export function toBody(
     },
     expectations,
   };
-}
-
-export type ErrorField = "name" | "diff" | "general";
-
-const FIELD_BY_CODE: Record<string, ErrorField> = {
-  eval_case_name_taken: "name",
-  eval_invalid_diff: "diff",
-};
-
-const KNOWN_CODES = new Set([
-  "agent_not_found",
-  "eval_case_name_taken",
-  "eval_case_exists_for_finding",
-  "eval_invalid_diff",
-  "validation_error",
-  "payload_too_large",
-  "eval_run_in_progress",
-  "eval_finding_not_judged",
-  "eval_agent_unknown",
-  "config_error",
-]);
-
-export interface ApiErrorView {
-  field: ErrorField;
-  /** i18n key under `errors.` when the code is known, otherwise the raw server message (409/422 only). */
-  key: string | null;
-  message: string | null;
-}
-
-/** Maps a failed request to the field it belongs to and a translatable key. */
-export function describeApiError(err: unknown): ApiErrorView {
-  if (err instanceof ApiError) {
-    const code = err.status === 413 ? "payload_too_large" : err.code;
-    const field = (code && FIELD_BY_CODE[code]) || "general";
-    if (code && KNOWN_CODES.has(code)) return { field, key: code, message: null };
-    if (err.status === 409 || err.status === 422) return { field, key: null, message: err.message };
-  }
-  return { field: "general", key: "generic", message: null };
 }

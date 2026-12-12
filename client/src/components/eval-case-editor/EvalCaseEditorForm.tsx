@@ -8,7 +8,7 @@ import { Button, Icon, Toggle } from "@devdigest/ui";
 import type { EvalCase, EvalCaseResult } from "@devdigest/shared";
 import { FocusTrapModal } from "@/components/focus-trap";
 import { EvalStatusBadge } from "@/components/eval-status";
-import { insertSkeleton, parseExpectations } from "@/lib/eval";
+import { describeApiError, insertSkeleton, parseExpectations, type ApiErrorView } from "@/lib/eval";
 import {
   useConfirmEvalCase,
   useCreateEvalCase,
@@ -19,16 +19,15 @@ import {
   useUpdateEvalCase,
 } from "@/lib/hooks";
 import {
-  describeApiError,
   initialValues,
   sameValues,
   toBody,
-  type ApiErrorView,
   type EditorInitial,
   type FormValues,
 } from "./helpers";
 import { InputPanel } from "./InputPanel";
 import { LastRunBox } from "./LastRunBox";
+import { MatchingHelp } from "./MatchingHelp";
 import { s } from "./styles";
 
 export interface EvalCaseEditorFormProps {
@@ -267,6 +266,7 @@ export function EvalCaseEditorForm({ initial, agentName, kind, onClose }: EvalCa
             onChange={(e) => change({ expectedText: e.target.value })}
             style={s.jsonArea}
           />
+          <MatchingHelp />
           <LastRunBox result={lastResult} />
           {serverGeneral && (
             <div role="alert" style={s.alert}>

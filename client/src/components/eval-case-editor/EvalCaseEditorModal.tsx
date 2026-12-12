@@ -5,12 +5,13 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@devdigest/ui";
+import { Button, Skeleton } from "@devdigest/ui";
 import { FocusTrapModal } from "@/components/focus-trap";
 import { useAgent } from "@/lib/hooks/agents";
 import { useEvalCase, useEvalCaseDraft } from "@/lib/hooks";
 import { EvalCaseEditorForm } from "./EvalCaseEditorForm";
-import { describeApiError, emptyInitial, initialFromCase, initialFromDraft, type EditorInitial } from "./helpers";
+import { describeApiError } from "@/lib/eval";
+import { emptyInitial, initialFromCase, initialFromDraft, type EditorInitial } from "./helpers";
 import { s } from "./styles";
 
 export type EvalCaseEditorMode =
@@ -23,7 +24,7 @@ export interface EvalCaseEditorModalProps {
   onClose: () => void;
 }
 
-function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Shell({ title, onClose, onRetry, children }: { title: string; onClose: () => void; onRetry?: () => void; children: React.ReactNode }) {
   const t = useTranslations("eval");
   return (
     <FocusTrapModal
@@ -31,7 +32,12 @@ function Shell({ title, onClose, children }: { title: string; onClose: () => voi
       title={title}
       onClose={onClose}
       footer={
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          {onRetry && (
+            <Button kind="primary" onClick={onRetry}>
+              {t("errors.retry")}
+            </Button>
+          )}
           <Button kind="secondary" onClick={onClose}>
             {t("editor.close")}
           </Button>
@@ -65,7 +71,7 @@ export function EvalCaseEditorModal({ mode, onClose }: EvalCaseEditorModalProps)
   if (failed?.isError && !failed.data) {
     const e = describeApiError(failed.error);
     return (
-      <Shell title={t("editor.fromFindingTitle")} onClose={onClose}>
+      <Shell title={t("editor.fromFindingTitle")} onClose={onClose} onRetry={e.retryable ? () => void failed.refetch() : undefined}>
         <div role="alert" style={s.alert}>
           {e.key ? t(`errors.${e.key}`, { max: 20, confirmed: 0 }) : e.message}
         </div>
@@ -76,7 +82,10 @@ export function EvalCaseEditorModal({ mode, onClose }: EvalCaseEditorModalProps)
   if (!initial) {
     return (
       <Shell title={t("editor.newTitle")} onClose={onClose}>
-        <span role="status">{t("editor.loading")}</span>
+        <div role="status" aria-label={t("editor.loading")} style={{ display: "grid", gap: 10 }}>
+          <Skeleton height={20} />
+          <Skeleton height={120} />
+        </div>
       </Shell>
     );
   }

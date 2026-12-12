@@ -70,7 +70,7 @@ export function EvalCaseRow({ evalCase: c, runDisabled, onRun, onEdit, onDelete 
         </div>
       </div>
       <span className="mono" style={s.chip}>
-        {expectationChip(c.expectations)}
+        {expectationChip(c.expectations, t("tab.noExpectations"))}
       </span>
       <div style={s.btns}>
         <RowButton icon="Play" label={t("tab.runCase", { name: c.name })} disabled={runDisabled} onClick={() => onRun(c)} />

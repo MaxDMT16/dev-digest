@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { EvalDashboard } from "@devdigest/shared";
@@ -99,5 +99,44 @@ describe("EvalDashboardView (AC-60..AC-65)", () => {
   it("shows an empty state when no agent has cases", async () => {
     renderView({ agents: [], recent_runs: [] });
     expect(await screen.findByText("No eval cases yet")).toBeInTheDocument();
+  });
+});
+
+function renderWith(impl: () => Promise<Response>) {
+  const fetchMock = vi.fn(impl);
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <NextIntlClientProvider locale="en" messages={{ eval: evalMessages }}>
+        <EvalDashboardView />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+
+describe("EvalDashboardView loading and errors", () => {
+  it("AC-79: shows skeleton placeholders while the dashboard request is pending", () => {
+    renderWith(() => new Promise<Response>(() => {}));
+    const status = screen.getByRole("status", { name: "Loading eval metrics…" });
+    expect(status.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /Open eval details/ })).not.toBeInTheDocument();
+  });
+
+  it("AC-80: a failed request shows an error with Retry that refetches, and the page header stays", async () => {
+    let fail = true;
+    const fetchMock = renderWith(async () =>
+      fail
+        ? ({ ok: false, status: 500, statusText: "err", json: async () => ({}) } as Response)
+        : ({ ok: true, status: 200, json: async () => dashboard } as Response),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load eval data.");
+    expect(screen.getByRole("heading", { name: "Eval Dashboard" })).toBeInTheDocument();
+    fail = false;
+    const before = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("link", { name: "Open eval details of Security Reviewer" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 });

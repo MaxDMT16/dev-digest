@@ -159,3 +159,88 @@ describe("AgentEvalView (AC-66..AC-70, AC-79..AC-84)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Compare" })).toBeDisabled());
   });
 });
+
+function setupCustom(impl: (url: string, init?: RequestInit) => Promise<Response>) {
+  const fetchMock = vi.fn(impl);
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <NextIntlClientProvider locale="en" messages={{ eval: evalMessages }}>
+        <ToastProvider>
+          <AgentEvalView agentId="a1" days={30} />
+        </ToastProvider>
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+const json = (body: unknown, status = 200) => ({ ok: status < 400, status, statusText: "", json: async () => body }) as Response;
+
+describe("AgentEvalView loading, errors and the run confirmation", () => {
+  it("AC-79: shows a skeleton while the summary is pending", () => {
+    setupCustom(() => new Promise<Response>(() => {}));
+    const status = screen.getByRole("status", { name: "Loading eval metrics…" });
+    expect(status.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("AC-80: a failed summary shows an error and Retry refetches; the back link stays usable", async () => {
+    let fail = true;
+    const fetchMock = setupCustom(async (url) => {
+      if (url.includes("/eval-summary")) return fail ? json({}, 500) : json(summary);
+      return json([{ id: "a1", name: "Security Reviewer" }]);
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load eval data.");
+    expect(screen.getByRole("link", { name: /All agents/ })).toHaveAttribute("href", "/eval");
+    fail = false;
+    const before = fetchMock.mock.calls.filter((c) => String(c[0]).includes("/eval-summary")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: "Security Reviewer" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes("/eval-summary")).length).toBeGreaterThan(before);
+  });
+
+  it("AC-79/AC-80: a pending run detail shows a skeleton, a failed one shows Retry while the table stays", async () => {
+    let failDetail = false;
+    setupCustom(async (url) => {
+      if (url.includes("/eval-summary")) return json(summary);
+      if (url.includes("/eval-runs/")) return failDetail ? json({}, 500) : new Promise<Response>(() => {});
+      return json([{ id: "a1", name: "Security Reviewer" }]);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Show results of run 2026-05-27 16:40/ }));
+    await waitFor(() => expect(document.querySelectorAll(".skeleton").length).toBeGreaterThan(0));
+    expect(screen.getByRole("table", { name: "Recent runs" })).toBeInTheDocument();
+    failDetail = true;
+    fireEvent.click(screen.getByRole("button", { name: /Show results of run 2026-05-25 11:02/ }));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Recent runs" })).toBeInTheDocument();
+  });
+
+  it("AC-57: Run eval confirms with the case count and estimated cost, and POSTs only after Run", async () => {
+    const fetchMock = setupCustom(async (url, init) => {
+      if (init?.method === "POST") return json({ id: "rr" });
+      if (url.includes("/eval-summary")) return json(summary);
+      return json([{ id: "a1", name: "Security Reviewer" }]);
+    });
+    const posts = () => fetchMock.mock.calls.filter((c) => c[1]?.method === "POST");
+    fireEvent.click(await screen.findByRole("button", { name: "Run eval" }));
+    expect(await screen.findByText(/Run 20 cases against the current configuration\. Estimated cost: \$0\.230\./)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(String(posts()[0]?.[0])).toContain("/agents/a1/eval-runs");
+  });
+
+  it("AC-57: an unknown estimate is shown as unknown, never $0", async () => {
+    setupCustom(async (url) => (url.includes("/eval-summary") ? json({ ...summary, estimated_cost_usd: null }) : json([{ id: "a1", name: "x" }])));
+    fireEvent.click(await screen.findByRole("button", { name: "Run eval" }));
+    expect(await screen.findByText(/Estimated cost: unknown\./)).toBeInTheDocument();
+  });
+
+  it("AC-82: the run results list is bounded and scrolls, so long results do not grow the page", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: /Show results of run 2026-05-27 16:40/ }));
+    const section = await screen.findByRole("region", { name: "Results · v6" });
+    const list = within(section).getByRole("list");
+    expect(list.style.overflow).toBe("auto");
+    expect(list.style.maxHeight).not.toBe("");
+  });
+});

@@ -65,7 +65,11 @@ export function AgentEvalView({ agentId, days }: { agentId: string; days: EvalPe
           {t("detail.back")}
         </Link>
 
-        {isLoading && <Skeleton height={160} />}
+        {isLoading && (
+          <div role="status" aria-label={t("detail.loading")} style={{ marginTop: 14 }}>
+            <Skeleton height={160} />
+          </div>
+        )}
         {isError && <ErrorState body={t("errors.load")} onRetry={() => refetch()} />}
 
         {summary && (

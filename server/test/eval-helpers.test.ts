@@ -51,6 +51,27 @@ describe('draftFromFinding', () => {
     expect(draftFromFinding(base({ acceptedAt: T1, dismissedAt: T2 }))?.expectations[0]?.kind).toBe('must_not_flag');
   });
 
+  it('equal accepted and dismissed timestamps resolve to must_not_flag draft (AC-87)', () => {
+    const d = draftFromFinding(base({ acceptedAt: T1, dismissedAt: T1 }));
+    // Expected: a tie is not "accepted later", so the conservative must_not_flag wins.
+    expect(d?.expectations[0]?.kind).toBe('must_not_flag');
+    // Expected: must_not_flag drafts always need confirmation.
+    expect(d?.draft).toBe(true);
+  });
+
+  it('compares a Date and an equivalent ISO string by instant (AC-87)', () => {
+    const iso1 = T1.toISOString();
+    const iso2 = T2.toISOString();
+    // Expected: accepted (ISO string) later than dismissed (Date) => must_find.
+    expect(draftFromFinding(base({ acceptedAt: iso2, dismissedAt: T1 }))?.expectations[0]?.kind).toBe('must_find');
+    // Expected: dismissed (ISO string) later than accepted (Date) => must_not_flag.
+    expect(draftFromFinding(base({ acceptedAt: T1, dismissedAt: iso2 }))?.expectations[0]?.kind).toBe('must_not_flag');
+    // Expected: Date and its equivalent ISO string are a tie => must_not_flag draft.
+    const tie = draftFromFinding(base({ acceptedAt: T1, dismissedAt: iso1 }));
+    expect(tie?.expectations[0]?.kind).toBe('must_not_flag');
+    expect(tie?.draft).toBe(true);
+  });
+
   it('returns null when neither mark is set', () => {
     // Expected: caller maps this to eval_finding_not_judged.
     expect(draftFromFinding(base())).toBeNull();

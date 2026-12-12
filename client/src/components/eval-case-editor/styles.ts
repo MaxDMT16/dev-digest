@@ -100,6 +100,9 @@ export const s = {
     gap: 8,
   } as CSSProperties,
   fileHead: { display: "flex", gap: 8, alignItems: "center" } as CSSProperties,
+  help: { fontSize: 12, color: "var(--text-secondary)" } as CSSProperties,
+  helpSummary: { cursor: "pointer", fontWeight: 600 } as CSSProperties,
+  helpList: { margin: "6px 0 0", paddingLeft: 18, overflowWrap: "anywhere" } as CSSProperties,
   message: { padding: "28px 24px", fontSize: 13, color: "var(--text-secondary)" } as CSSProperties,
   alert: { color: "var(--crit)", fontSize: 13, overflowWrap: "anywhere" } as CSSProperties,
 };

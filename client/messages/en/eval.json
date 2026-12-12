@@ -115,6 +115,7 @@
     "expectedGot": "expected {expected, plural, one {# finding} other {# findings}}, got {got}",
     "errorReason": "error: {reason}",
     "neverRun": "never run",
+    "noExpectations": "empty []",
     "runCase": "Run {name}",
     "editCase": "Edit {name}",
     "deleteCase": "Delete {name}",
@@ -168,6 +169,7 @@
   },
   "detail": {
     "back": "All agents",
+    "loading": "Loading eval metrics…",
     "subtitle": "{runs, plural, one {# run} other {# runs}} on the {cases}-case gold set",
     "period": "{days} days",
     "periodLabel": "Period",

@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -150,5 +151,98 @@ describe("CompareRunsModal (AC-71..AC-76, AC-89..AC-91, D15)", () => {
     expect(screen.getByText("already the current configuration")).toBeInTheDocument();
     fireEvent.click(btn);
     expect(posts(fetchMock)).toHaveLength(0);
+  });
+});
+
+function setupWith(impl: (url: string, init?: RequestInit) => Promise<Response>, ui?: React.ReactElement) {
+  const fetchMock = vi.fn(impl);
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <NextIntlClientProvider locale="en" messages={{ eval: evalMessages }}>
+        <ToastProvider>{ui ?? <CompareRunsModal agentId="a1" oldRunId="run-v6" newRunId="run-v7" onClose={vi.fn()} />}</ToastProvider>
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+const ok = (body: unknown) => ({ ok: true, status: 200, statusText: "", json: async () => body }) as Response;
+const failed = (status: number, code?: string) =>
+  ({ ok: false, status, statusText: "err", json: async () => (code ? { error: { code, message: "m" } } : {}) }) as Response;
+
+describe("CompareRunsModal loading, errors, overflow and focus", () => {
+  it("AC-79: shows skeletons while the comparison is pending", () => {
+    setupWith(() => new Promise<Response>(() => {}));
+    const status = screen.getByRole("status", { name: "Loading comparison…" });
+    expect(status.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("AC-80: a network or 5xx failure shows an error with Retry that refetches; Close keeps working", async () => {
+    let fail = true;
+    const onClose = vi.fn();
+    const fetchMock = setupWith(
+      async () => (fail ? failed(500) : ok(comparison())),
+      <CompareRunsModal agentId="a1" oldRunId="run-v6" newRunId="run-v7" onClose={onClose} />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not compare these runs.");
+    fail = false;
+    const before = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Compare runs · v6 → v7")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("AC-80: a non-retryable failure (4xx) shows the message without a Retry action", async () => {
+    setupWith(async () => failed(404, "agent_not_found"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not compare these runs.");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("AC-82: the prompt diff scrolls inside a bounded box and long lines do not change the modal width", async () => {
+    const long = "x".repeat(5000);
+    setupWith(async () =>
+      ok(
+        comparison({
+          new: { run: runSummary(7, 0.82, 0.91, 0.95, 0.23), config: config(7, `Line one\n${long}`) } as EvalRunComparison["new"],
+        }),
+      ),
+    );
+    const diff = await screen.findByRole("region", { name: "System prompt diff" });
+    expect(diff.style.overflow).toBe("auto");
+    expect(diff.style.maxHeight).not.toBe("");
+    expect(screen.getByRole("dialog").style.width).toBe("920px");
+  });
+
+  it("AC-83: Tab wraps inside the modal and closing returns focus to the Compare trigger", async () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Compare</button>
+          {open && <CompareRunsModal agentId="a1" oldRunId="run-v6" newRunId="run-v7" onClose={() => setOpen(false)} />}
+        </>
+      );
+    }
+    setupWith(async () => ok(comparison()), <Host />);
+    const trigger = screen.getByRole("button", { name: "Compare" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await screen.findByText("Compare runs · v6 → v7");
+    const dialog = screen.getByRole("dialog");
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled]), [tabindex='0']"));
+    const first = focusable[0]!;
+    const last = focusable.at(-1)!;
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+
+    fireEvent.keyDown(last, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

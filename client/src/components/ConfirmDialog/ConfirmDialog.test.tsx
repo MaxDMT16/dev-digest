@@ -82,4 +82,19 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it("AC-83: Tab and Shift+Tab wrap between the first and last button", () => {
+    setup();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    const buttons = [cancel, confirm];
+    const lastEl = screen.getAllByRole("button").filter((b) => buttons.includes(b)).at(-1)!;
+    lastEl.focus();
+    fireEvent.keyDown(lastEl, { key: "Tab" });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(lastEl);
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(lastEl);
+  });
 });

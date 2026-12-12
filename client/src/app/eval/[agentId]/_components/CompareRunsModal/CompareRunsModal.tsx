@@ -4,12 +4,11 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@devdigest/ui";
+import { Button, Skeleton } from "@devdigest/ui";
 import type { EvalRunComparison } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FocusTrapModal } from "@/components/focus-trap";
-import { ApiError } from "@/lib/api";
-import { formatDeltaPp, formatEvalCost, formatMetric } from "@/lib/eval";
+import { describeApiError, formatDeltaPp, formatEvalCost, formatMetric } from "@/lib/eval";
 import { formatUsd } from "@/lib/format-usage";
 import { useEvalCompare, usePromoteEvalRun } from "@/lib/hooks/evals";
 import { lineDiff } from "@/lib/line-diff";
@@ -22,8 +21,6 @@ export interface CompareRunsModalProps {
   newRunId: string;
   onClose: () => void;
 }
-
-const KNOWN_ERRORS = ["agent_not_found", "eval_run_not_completed", "eval_already_current", "config_error"];
 
 const card: React.CSSProperties = {
   flex: 1,
@@ -174,7 +171,7 @@ function CompareBody({ cmp }: { cmp: EvalRunComparison }) {
 export function CompareRunsModal({ agentId, oldRunId, newRunId, onClose }: CompareRunsModalProps) {
   const t = useTranslations("eval");
   const toast = useToast();
-  const { data: cmp, isLoading, isError } = useEvalCompare(agentId, oldRunId, newRunId);
+  const { data: cmp, isLoading, isError, error, refetch } = useEvalCompare(agentId, oldRunId, newRunId);
   const promote = usePromoteEvalRun(agentId);
   const [confirming, setConfirming] = React.useState(false);
 
@@ -189,8 +186,8 @@ export function CompareRunsModal({ agentId, oldRunId, newRunId, onClose }: Compa
       },
       onError: (err) => {
         setConfirming(false);
-        const code = err instanceof ApiError ? err.code : undefined;
-        toast.error(code && KNOWN_ERRORS.includes(code) ? t(`errors.${code}`) : t("errors.generic"));
+        const view = describeApiError(err);
+        toast.error(view.key ? t(`errors.${view.key}`) : (view.message ?? t("errors.generic")));
       },
     });
   };
@@ -221,11 +218,21 @@ export function CompareRunsModal({ agentId, oldRunId, newRunId, onClose }: Compa
           </div>
         }
       >
-        {isLoading && <p style={{ padding: "18px 24px", fontSize: 13 }}>{t("compare.loading")}</p>}
+        {isLoading && (
+          <div role="status" aria-label={t("compare.loading")} style={{ padding: "18px 24px", display: "grid", gap: 12 }}>
+            <Skeleton height={80} />
+            <Skeleton height={140} />
+          </div>
+        )}
         {isError && (
-          <p role="alert" style={{ padding: "18px 24px", fontSize: 13, color: "var(--crit)" }}>
-            {t("compare.loadError")}
-          </p>
+          <div role="alert" style={{ padding: "18px 24px", fontSize: 13, color: "var(--crit)", display: "flex", alignItems: "center", gap: 12 }}>
+            <span>{t("compare.loadError")}</span>
+            {describeApiError(error).retryable && (
+              <Button kind="secondary" size="sm" onClick={() => void refetch()}>
+                {t("errors.retry")}
+              </Button>
+            )}
+          </div>
         )}
         {cmp && <CompareBody cmp={cmp} />}
       </FocusTrapModal>

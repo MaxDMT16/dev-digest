@@ -29,11 +29,11 @@ export function RunResults({ agentId, runId }: { agentId: string; runId: string 
       {run.results.length === 0 ? (
         <p style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t("detail.noResults")}</p>
       ) : (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8, maxHeight: 360, overflow: "auto" }}>
           {run.results.map((r) => (
             <li key={r.position} style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13 }}>
               <EvalStatusBadge status={r.status} />
-              <span style={{ fontWeight: 600 }}>{r.case_name}</span>
+              <span style={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>{r.case_name}</span>
               {r.result && r.result.status !== "error" && (
                 <span style={{ color: "var(--text-secondary)" }}>
                   {t("tab.expectedGot", { expected: r.result.expected_count, got: r.result.got_count ?? t("metric.na") })}

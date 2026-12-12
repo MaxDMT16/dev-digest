@@ -8,7 +8,9 @@ import {
   caseStatus,
   expectationChip,
   formatEvalCost,
+  describeApiError,
 } from "./eval";
+import { ApiError } from "./api";
 
 describe("formatMetric / formatDeltaPp", () => {
   it("shows n/a for null (AC-37), rounded percent otherwise", () => {
@@ -65,9 +67,9 @@ describe("caseStatus / expectationChip / formatEvalCost", () => {
   });
 
   it("builds the chip text", () => {
-    expect(expectationChip([])).toBe("empty []");
+    expect(expectationChip([], "none")).toBe("none");
     expect(
-      expectationChip([{ kind: "must_find", file: "a", start_line: 1, severity: "CRITICAL", category: "security" }]),
+      expectationChip([{ kind: "must_find", file: "a", start_line: 1, severity: "CRITICAL", category: "security" }], "none"),
     ).toBe("CRITICAL · security");
   });
 
@@ -76,5 +78,20 @@ describe("caseStatus / expectationChip / formatEvalCost", () => {
     expect(formatEvalCost(null, true, "unknown")).toBe("unknown");
     expect(formatEvalCost(0.23, false, "unknown")).toBe("$0.230");
     expect(formatEvalCost(0.23, true, "unknown")).toBe("≥$0.230");
+  });
+});
+
+describe("describeApiError", () => {
+  it("maps known codes, 409/422 text and marks only network/5xx failures retryable (AC-80)", () => {
+    const known = describeApiError(new ApiError("x", 422, "eval_finding_not_judged"));
+    expect(known).toMatchObject({ key: "eval_finding_not_judged", retryable: false });
+    expect(describeApiError(new ApiError("taken", 409, "eval_case_name_taken"))).toMatchObject({ field: "name", retryable: false });
+    expect(describeApiError(new ApiError("big", 413))).toMatchObject({ key: "payload_too_large", retryable: false });
+    expect(describeApiError(new ApiError("raw", 422, "other"))).toMatchObject({ key: null, message: "raw", retryable: false });
+    expect(describeApiError(new ApiError("down", 0, "network_error"))).toMatchObject({ key: "generic", retryable: true });
+    expect(describeApiError(new ApiError("boom", 500))).toMatchObject({ key: "generic", retryable: true });
+    expect(describeApiError(new ApiError("nope", 500, "config_error"))).toMatchObject({ key: "config_error", retryable: false });
+    expect(describeApiError(new ApiError("nf", 404))).toMatchObject({ key: "generic", retryable: false });
+    expect(describeApiError(new Error("x"))).toMatchObject({ key: "generic", retryable: true });
   });
 });

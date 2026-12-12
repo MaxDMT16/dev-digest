@@ -6,6 +6,7 @@ import {
   type EvalCase,
   type EvalExpectation,
 } from "@devdigest/shared";
+import { ApiError } from "@/lib/api";
 import { formatUsd } from "@/lib/format-usage";
 
 /** 0..1 fraction → "82%"; null (denominator 0) → the translated "n/a" label. */
@@ -75,9 +76,9 @@ export function caseStatus(c: Pick<EvalCase, "draft" | "last_result">): EvalCase
   return c.last_result.status;
 }
 
-/** "CRITICAL · security" for the first must_find with a severity/category, "empty []" when no expectations. */
-export function expectationChip(exps: ReadonlyArray<EvalExpectation>): string {
-  if (exps.length === 0) return "empty []";
+/** "CRITICAL · security" for the first must_find with a severity/category, the translated `emptyLabel` when no expectations. */
+export function expectationChip(exps: ReadonlyArray<EvalExpectation>, emptyLabel: string): string {
+  if (exps.length === 0) return emptyLabel;
   const e = exps.find((x) => x.kind === "must_find") ?? exps[0]!;
   const parts = [e.severity ?? null, e.category ?? null].filter(Boolean);
   return parts.length ? parts.join(" · ") : e.kind;
@@ -91,4 +92,48 @@ export function formatEvalCost(
 ): string {
   if (usd == null || Number.isNaN(usd)) return unknownLabel;
   return `${partial ? "≥" : ""}${formatUsd(usd)}`;
+}
+
+export type ErrorField = "name" | "diff" | "general";
+
+const FIELD_BY_CODE: Record<string, ErrorField> = {
+  eval_case_name_taken: "name",
+  eval_invalid_diff: "diff",
+};
+
+const KNOWN_CODES = new Set([
+  "agent_not_found",
+  "eval_case_name_taken",
+  "eval_case_exists_for_finding",
+  "eval_invalid_diff",
+  "validation_error",
+  "payload_too_large",
+  "eval_run_in_progress",
+  "eval_finding_not_judged",
+  "eval_agent_unknown",
+  "eval_run_not_completed",
+  "eval_already_current",
+  "config_error",
+]);
+
+export interface ApiErrorView {
+  field: ErrorField;
+  /** i18n key under `errors.` when the code is known, otherwise the raw server message (409/422 only). */
+  key: string | null;
+  message: string | null;
+  /** True for failures a retry can fix (network, 5xx without a known code); false for 4xx and known codes. */
+  retryable: boolean;
+}
+
+/** Maps a failed request to the field it belongs to and a translatable key. */
+export function describeApiError(err: unknown): ApiErrorView {
+  if (err instanceof ApiError) {
+    const code = err.status === 413 ? "payload_too_large" : err.code;
+    const field = (code && FIELD_BY_CODE[code]) || "general";
+    if (code && KNOWN_CODES.has(code)) return { field, key: code, message: null, retryable: false };
+    if (err.status === 409 || err.status === 422) return { field, key: null, message: err.message, retryable: false };
+    const retryable = err.status === 0 || err.status >= 500;
+    return { field: "general", key: "generic", message: null, retryable };
+  }
+  return { field: "general", key: "generic", message: null, retryable: true };
 }

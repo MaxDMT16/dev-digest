@@ -12,6 +12,7 @@ import { withRetry, withTimeout } from '../../platform/resilience.js';
 import { toJsonSchema, parseWithRepair } from '../../platform/structured.js';
 import { estimateCost } from './pricing.js';
 import { ExternalServiceError } from '../../platform/errors.js';
+import type { LLMProviderOptions } from './openai.js';
 
 const DEFAULT_TIMEOUT = 60_000;
 const DEFAULT_MAX_TOKENS = 4096;
@@ -41,9 +42,17 @@ function splitSystem(messages: ChatMessage[]): {
 export class AnthropicProvider implements LLMProvider {
   readonly id = 'anthropic' as const;
   private client: Anthropic;
+  private retryOpts: { retries?: number };
+  private defaultTimeout: number;
 
-  constructor(apiKey: string) {
-    this.client = new Anthropic({ apiKey });
+  constructor(apiKey: string, opts?: LLMProviderOptions) {
+    this.client = new Anthropic({
+      apiKey,
+      ...(opts?.sdkMaxRetries !== undefined ? { maxRetries: opts.sdkMaxRetries } : {}),
+      ...(opts?.timeoutMs !== undefined ? { timeout: opts.timeoutMs } : {}),
+    });
+    this.retryOpts = opts?.retries !== undefined ? { retries: opts.retries } : {};
+    this.defaultTimeout = opts?.timeoutMs ?? DEFAULT_TIMEOUT;
   }
 
   async listModels(): Promise<ModelInfo[]> {
@@ -55,11 +64,14 @@ export class AnthropicProvider implements LLMProvider {
         provider: 'anthropic' as const,
         label: m.display_name,
       }));
-    });
+    }, this.retryOpts);
   }
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
-    return withRetry(() => withTimeout(this.doComplete(req), req.timeoutMs ?? DEFAULT_TIMEOUT));
+    return withRetry(
+      () => withTimeout(this.doComplete(req), req.timeoutMs ?? this.defaultTimeout),
+      this.retryOpts,
+    );
   }
 
   private async doComplete(req: CompletionRequest): Promise<CompletionResult> {
@@ -114,8 +126,9 @@ export class AnthropicProvider implements LLMProvider {
             ],
             tool_choice: { type: 'tool', name: toolName },
           }),
-          req.timeoutMs ?? DEFAULT_TIMEOUT,
+          req.timeoutMs ?? this.defaultTimeout,
         ),
+        this.retryOpts,
       );
       tokensIn += res.usage.input_tokens;
       tokensOut += res.usage.output_tokens;

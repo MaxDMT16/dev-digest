@@ -13,6 +13,16 @@ import { estimateCost } from './pricing.js';
 import { ExternalServiceError } from '../../platform/errors.js';
 
 const DEFAULT_TIMEOUT = 60_000;
+
+/** Optional overrides (eval runs: no retries, bounded timeout). No opts = default behaviour. */
+export interface LLMProviderOptions {
+  /** SDK client `maxRetries`. */
+  sdkMaxRetries?: number;
+  /** Retries of every `withRetry` wrapper. */
+  retries?: number;
+  /** SDK `timeout` and the default for `withTimeout`. */
+  timeoutMs?: number;
+}
 const EMBED_MODEL = 'text-embedding-3-small';
 
 /**
@@ -47,9 +57,17 @@ function tuningParams(
 export class OpenAIProvider implements LLMProvider {
   readonly id = 'openai' as const;
   private client: OpenAI;
+  private retryOpts: { retries?: number };
+  private defaultTimeout: number;
 
-  constructor(apiKey: string) {
-    this.client = new OpenAI({ apiKey });
+  constructor(apiKey: string, opts?: LLMProviderOptions) {
+    this.client = new OpenAI({
+      apiKey,
+      ...(opts?.sdkMaxRetries !== undefined ? { maxRetries: opts.sdkMaxRetries } : {}),
+      ...(opts?.timeoutMs !== undefined ? { timeout: opts.timeoutMs } : {}),
+    });
+    this.retryOpts = opts?.retries !== undefined ? { retries: opts.retries } : {};
+    this.defaultTimeout = opts?.timeoutMs ?? DEFAULT_TIMEOUT;
   }
 
   async listModels(): Promise<ModelInfo[]> {
@@ -58,12 +76,13 @@ export class OpenAIProvider implements LLMProvider {
       return res.data
         .filter((m) => m.id.startsWith('gpt') || m.id.includes('o1') || m.id.includes('o3'))
         .map((m) => ({ id: m.id, provider: 'openai' as const, created: m.created }));
-    });
+    }, this.retryOpts);
   }
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
-    return withRetry(() =>
-      withTimeout(this.doComplete(req), req.timeoutMs ?? DEFAULT_TIMEOUT),
+    return withRetry(
+      () => withTimeout(this.doComplete(req), req.timeoutMs ?? this.defaultTimeout),
+      this.retryOpts,
     );
   }
 
@@ -105,8 +124,9 @@ export class OpenAIProvider implements LLMProvider {
               json_schema: { name: req.schemaName, schema: jsonSchema.schema, strict: true },
             },
           }),
-          req.timeoutMs ?? DEFAULT_TIMEOUT,
+          req.timeoutMs ?? this.defaultTimeout,
         ),
+        this.retryOpts,
       );
       lastRaw = res.choices?.[0]?.message?.content ?? '';
       tokensIn += res.usage?.prompt_tokens ?? 0;
@@ -139,9 +159,9 @@ export class OpenAIProvider implements LLMProvider {
     return withRetry(async () => {
       const res = await withTimeout(
         this.client.embeddings.create({ model: EMBED_MODEL, input: texts }),
-        DEFAULT_TIMEOUT,
+        this.defaultTimeout,
       );
       return res.data.map((d) => d.embedding);
-    });
+    }, this.retryOpts);
   }
 }

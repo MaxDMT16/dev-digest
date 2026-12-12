@@ -47,6 +47,9 @@ import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.j
  * Tests construct a container with `overrides` to inject mock adapters; the
  * Services depend on these interfaces, not the concrete classes.
  */
+/** Eval provider timeout: EVAL_CASE_TIMEOUT_MS (120 000) + 5 000. Local copy: platform/ must not import modules/. */
+const EVAL_LLM_TIMEOUT_MS = 125_000;
+
 export interface ContainerOverrides {
   secrets?: SecretsProvider;
   auth?: AuthProvider;
@@ -218,6 +221,34 @@ export class Container {
     const provider = await this.buildLlm(id);
     this.llmCache.set(id, provider);
     return provider;
+  }
+
+  /**
+   * Eval runs: a NEW provider on every call (never cached), with SDK and
+   * wrapper retries disabled and a provider-level timeout. `overrides.llm` wins.
+   */
+  async llmForEval(id: 'openai' | 'anthropic' | 'openrouter'): Promise<LLMProvider> {
+    const injected = this.overrides.llm?.[id];
+    if (injected) return injected;
+    const evalOpts = { sdkMaxRetries: 0, retries: 0, timeoutMs: EVAL_LLM_TIMEOUT_MS };
+    if (id === 'openai') {
+      const key = await this.secrets.get('OPENAI_API_KEY');
+      if (!key) throw new ConfigError('OPENAI_API_KEY is not configured');
+      return new OpenAIProvider(key, evalOpts);
+    }
+    if (id === 'openrouter') {
+      const key = await this.secrets.get('OPENROUTER_API_KEY');
+      if (!key) throw new ConfigError('OPENROUTER_API_KEY is not configured');
+      return new OpenRouterProvider(key, {
+        estimateCost: (model, tokensIn, tokensOut) =>
+          this.priceBook.estimate(model, tokensIn, tokensOut),
+        timeoutMs: EVAL_LLM_TIMEOUT_MS,
+        maxRetries: 0,
+      });
+    }
+    const key = await this.secrets.get('ANTHROPIC_API_KEY');
+    if (!key) throw new ConfigError('ANTHROPIC_API_KEY is not configured');
+    return new AnthropicProvider(key, evalOpts);
   }
 
   /**

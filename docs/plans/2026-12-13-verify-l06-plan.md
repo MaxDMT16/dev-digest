@@ -1,6 +1,6 @@
 # Implementation Plan: `pnpm verify:l06`, a model-free check that the Eval Pipeline works
 
-Status: approved
+Status: implemented
 Spec: [../../server/specs/2026-12-12-eval-pipeline.md](../../server/specs/2026-12-12-eval-pipeline.md) (SPEC-03, `Status: implemented`; do **not** edit it)
 
 **Size:** small (test-only: 3 new test files, one `package.json` script, one README section; root `AGENTS.md` "Specs", which lets test-only work skip a spec) — **Risk triggers:** none (no schema, contract, DI, auth or review-run change). Side risks: `server/package.json` may be skip-worktree (see Risks), and CI path filters do not cover the client contract copy.

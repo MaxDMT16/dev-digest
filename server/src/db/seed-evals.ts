@@ -209,12 +209,12 @@ export const SEED_EVAL_CASES: SeedEvalCase[] = [
   mk(
     'Parameterized query (safe)',
     'Add order lookup',
-    'Looks up an order by id with a bound parameter.',
+    "Looks up the caller's own order by id; both values are bound parameters.",
     'src/api/orders.ts',
     8,
     [
-      ' export async function getOrder(db: Db, id: string) {',
-      '+  const rows = await db.query("SELECT * FROM orders WHERE id = $1", [id]);',
+      ' export async function getOrder(db: Db, userId: string, id: string) {',
+      '+  const rows = await db.query("SELECT * FROM orders WHERE id = $1 AND user_id = $2", [id, userId]);',
       '+  return rows[0] ?? null;',
       ' }',
     ],

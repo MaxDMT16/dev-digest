@@ -273,3 +273,9 @@ hermetic:
 
 A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 `*.it.test.ts` suffix so the split stays correct. See [`../TESTING.md`](../TESTING.md).
+
+### verify:l06
+
+Model-free check of the eval pipeline: typecheck; scoring matches by file and line overlap, a `must_not_flag` hit lowers precision, and scoring has no model-call path; runs execute the frozen case snapshot; `server/` and `client/` `contracts/eval.ts` stay byte-identical; the SPEC-03 file exists.
+Run `cd server && pnpm verify:l06`. No model or network is used; the `.it` suites skip without Docker.
+A fresh worktree needs `cd ../reviewer-core && npm ci` first. Spec: [`specs/2026-12-12-eval-pipeline.md`](specs/2026-12-12-eval-pipeline.md).

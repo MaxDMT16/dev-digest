@@ -8,7 +8,7 @@ import { formatDeltaPp, formatEvalCost, formatMetric } from "@/lib/eval";
 import { DeltaMark } from "./DeltaMark";
 import { PromptDiff } from "./PromptDiff";
 import { buildMetricRows, formatCostDelta } from "./helpers";
-import { body, card, cap, fromValue, metricRow, mismatch, note, noteText, toValue } from "./styles";
+import { body, card, cardRow, cap, fromValue, metricRow, mismatch, note, noteText, toValue } from "./styles";
 
 function skillChangeKey(change: string): string {
   if (change === "added") return "compare.skillAdded";
@@ -36,7 +36,7 @@ export function CompareBody({ cmp }: { cmp: EvalRunComparison }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 12 }}>
+      <div style={cardRow}>
         {metrics.map((m) => (
           <div key={m.key} role="group" aria-label={m.label} style={card}>
             <div style={cap}>{m.label}</div>

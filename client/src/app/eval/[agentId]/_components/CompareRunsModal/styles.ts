@@ -1,7 +1,7 @@
 import type React from "react";
 
 export const card: React.CSSProperties = {
-  flex: 1,
+  flex: "1 1 180px",
   minWidth: 0,
   padding: "14px 16px",
   background: "var(--bg-surface)",
@@ -17,7 +17,15 @@ export const cap: React.CSSProperties = {
   color: "var(--text-muted)",
 };
 
-export const body: React.CSSProperties = { padding: "18px 24px", display: "grid", gap: 16 };
+export const body: React.CSSProperties = {
+  padding: "18px 24px",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: 16,
+  overflowWrap: "anywhere",
+};
+
+export const cardRow: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 12 };
 
 export const mismatch: React.CSSProperties = {
   padding: "10px 14px",
@@ -27,7 +35,7 @@ export const mismatch: React.CSSProperties = {
   fontSize: 13,
 };
 
-export const metricRow: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 };
+export const metricRow: React.CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 8px", marginTop: 8 };
 export const fromValue: React.CSSProperties = { color: "var(--text-muted)" };
 export const toValue: React.CSSProperties = { fontSize: 22, fontWeight: 700 };
 export const note: React.CSSProperties = { fontSize: 13 };

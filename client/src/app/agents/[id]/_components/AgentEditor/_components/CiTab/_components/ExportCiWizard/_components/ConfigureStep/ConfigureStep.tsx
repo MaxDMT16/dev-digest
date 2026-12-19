@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { CiPostAs, CiTrigger } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { ALL_TRIGGERS } from "../../hooks/useWizardState";
+import { ALL_TRIGGERS } from "../../constants";
 import type { StepProps } from "../../types";
 import { s } from "../../styles";
 

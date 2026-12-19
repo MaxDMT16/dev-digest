@@ -1,6 +1,6 @@
-import YAML, { LineCounter, isAlias, isMap, isScalar, isSeq, type Node, type Pair } from 'yaml';
+import YAML, { LineCounter, isAlias, isMap, isScalar, isSeq, type Node, type YAMLMap } from 'yaml';
 import type { WorkflowPolicyViolation, YamlError } from '@devdigest/shared';
-import { FORK_GUARD_IF } from './workflow.js';
+import { CHECKOUT_BASE_REF, FORK_GUARD_IF } from './workflow.js';
 
 const SHA_RE = /^[0-9a-f]{40}$/;
 const ALLOWED_ACTIONS = new Set(['actions/checkout', 'actions/upload-artifact']);
@@ -95,16 +95,18 @@ export function checkWorkflow(text: string): PolicyResult {
   // ---- jobs
   const jobsPair = root.items.find((p) => isScalar(p.key) && p.key.value === 'jobs');
   const jobs = jobsPair?.value;
-  let reviewIf: Pair | undefined;
   let hasReview = false;
   if (isMap(jobs)) {
     for (const jp of jobs.items) {
       const job = jp.value;
       if (!isMap(job)) continue;
       const jobId = isScalar(jp.key) ? String(jp.key.value) : '';
-      if (jobId === 'review') {
-        hasReview = true;
-        reviewIf = job.items.find((p) => isScalar(p.key) && p.key.value === 'if');
+      if (jobId === 'review') hasReview = true;
+      // E1-E3: EVERY job carries the fork guard, not just `review` — an extra job added to the
+      // file would otherwise run on fork PRs with the repo's secrets.
+      const jobIf = job.items.find((p) => isScalar(p.key) && p.key.value === 'if');
+      if (!jobIf || !isScalar(jobIf.value) || norm(String(jobIf.value.value)) !== FORK_GUARD_IF) {
+        add('fork_guard', jobIf?.key ?? jp.key);
       }
       const jobPerm = job.items.find((p) => isScalar(p.key) && p.key.value === 'permissions');
       if (jobPerm) add('permissions', jobPerm.key);
@@ -121,11 +123,25 @@ export function checkWorkflow(text: string): PolicyResult {
         for (const sp of step.items) {
           const key = isScalar(sp.key) ? sp.key.value : null;
           if (key === 'uses') checkUses(sp.value);
+          if (key === 'with' && isMap(sp.value) && isCheckoutStep(step)) checkCheckoutWith(sp.value);
           if (key === 'run') {
             if (!isScalar(sp.value) || String(sp.value.value).includes('${{')) add('expression_in_run', sp.value ?? sp.key);
           }
         }
       }
+    }
+  }
+  function isCheckoutStep(step: YAMLMap): boolean {
+    const uses = step.items.find((p) => isScalar(p.key) && p.key.value === 'uses')?.value;
+    return isScalar(uses) && String(uses.value).startsWith('actions/checkout@');
+  }
+  /** The checkout must stay on the PR base commit of this repo: any other `ref` (e.g. the PR head)
+      or a `repository` override would run untrusted code next to the secrets. */
+  function checkCheckoutWith(withMap: YAMLMap): void {
+    for (const wp of withMap.items) {
+      const k = isScalar(wp.key) ? String(wp.key.value) : '';
+      if (k === 'repository') add('fork_guard', wp.key);
+      else if (k === 'ref' && (!isScalar(wp.value) || norm(String(wp.value.value)) !== CHECKOUT_BASE_REF)) add('fork_guard', wp.key);
     }
   }
   function checkUses(node: unknown): void {
@@ -143,10 +159,6 @@ export function checkWorkflow(text: string): PolicyResult {
 
   // ---- E1-E3 fork guard
   if (!hasReview) add('fork_guard', null);
-  else if (!reviewIf) add('fork_guard', null);
-  else if (!isScalar(reviewIf.value) || norm(String(reviewIf.value.value)) !== FORK_GUARD_IF) {
-    add('fork_guard', reviewIf.key);
-  }
 
   return { yaml_error: null, violations: out };
 }

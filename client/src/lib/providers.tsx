@@ -12,7 +12,6 @@ import { ThemeProvider } from "./theme";
 import { RepoProvider } from "./repo-context";
 import { ToastProvider, notify } from "./toast";
 import { ApiError } from "./api";
-import { CiAutoSync } from "@/components/ci-auto-sync";
 
 function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -55,7 +54,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = React.useState(makeQueryClient);
   return (
     <QueryClientProvider client={qc}>
-      <CiAutoSync />
       <ThemeProvider>
         <ToastProvider>
           <RepoProvider>{children}</RepoProvider>

@@ -14,7 +14,9 @@ export const CHECKOUT_TAG = 'v7.0.1';
 export const UPLOAD_ARTIFACT_SHA = 'cf430e030ddbb5b0abf93d22962f4752f3646cd9';
 export const UPLOAD_ARTIFACT_TAG = 'v7.0.2';
 
-/** The only `if:` the review job may carry (E1-E3 fork guard). */
+/** The only `ref` the generated checkout may use: the PR's base commit, never the (untrusted) head. */
+export const CHECKOUT_BASE_REF = '${{ github.event.pull_request.base.sha }}';
+/** The only `if:` a job may carry (E1-E3 fork guard). */
 export const FORK_GUARD_IF = 'github.event.pull_request.head.repo.full_name == github.repository';
 
 /**
@@ -67,7 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@${CHECKOUT_SHA} # ${CHECKOUT_TAG}
         with:
-          ref: \${{ github.event.pull_request.base.sha }}
+          ref: ${CHECKOUT_BASE_REF}
           persist-credentials: false
       - name: DevDigest review
         env:

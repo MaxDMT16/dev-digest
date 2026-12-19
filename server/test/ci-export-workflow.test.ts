@@ -181,6 +181,23 @@ describe('policy check (D9, AC-125)', () => {
     expect(rules(base.replace('full_name == github', 'full_name   ==   github'))).toEqual([]);
   });
 
+  it('flags fork_guard on an extra job that has no guard', () => {
+    // Expected: every job needs the guard, not only `review`.
+    const extra = `${base}  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n`;
+    expect(rules(extra)).toEqual(['fork_guard']);
+    const guarded = `${extra.replace('    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi', `    if: ${FORK_GUARD_IF}\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi`)}`;
+    expect(rules(guarded)).toEqual([]);
+  });
+
+  it('flags a checkout that leaves the PR base commit or overrides the repository', () => {
+    // Expected: checking out the (untrusted) head or another repo next to the secrets is refused.
+    const head = base.replace('ref: ${{ github.event.pull_request.base.sha }}', 'ref: ${{ github.event.pull_request.head.sha }}');
+    expect(rules(head)).toEqual(['fork_guard']);
+    expect(line(head, 'fork_guard')).toBe(lineOfText(head, 'ref: ${{ github.event.pull_request.head.sha }}'));
+    const repo = base.replace('          persist-credentials: false', '          repository: evil/repo\n          persist-credentials: false');
+    expect(rules(repo)).toEqual(['fork_guard']);
+  });
+
   it('reports a YAML error with its line and no violations', () => {
     const r = checkWorkflow('name: x\non: [pull_request\njobs: {');
     expect(r.yaml_error).not.toBeNull();

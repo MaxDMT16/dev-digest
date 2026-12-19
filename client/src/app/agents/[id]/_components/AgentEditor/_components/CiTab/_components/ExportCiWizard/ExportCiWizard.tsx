@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import type { Agent } from "@devdigest/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FocusTrapModal } from "@/components/focus-trap";
-import { buildInstallInput, errorCode, installBlockers, isDirty } from "./helpers";
+import { buildInstallInput, canContinueFrom, canInstallNow, errorCode, installBlockers, isDirty } from "./helpers";
 import { useInstallFlow } from "./hooks/useInstallFlow";
 import { useWizardPreview } from "./hooks/useWizardPreview";
 import { useWizardState, type WizardStep } from "./hooks/useWizardState";
@@ -40,13 +40,8 @@ export function ExportCiWizard({ agent, initial = {}, onClose }: ExportCiWizardP
   const blocked = installBlockers(preview.data).length > 0;
 
   const props = { agent, state, dispatch, preview };
-  const canContinue = [
-    !!state.repoId && errorCode(preview.error) !== "ci_slug_taken" && errorCode(preview.error) !== "ci_provider_unsupported" && preview.data?.provider_supported !== false,
-    !preview.isPending && !!preview.data && !preview.data.yaml_error && preview.data.provider_supported,
-    state.triggers.length > 0,
-    false,
-  ][state.step]!;
-  const canInstall = !!body && !blocked && !preview.settling && !flow.pending && !flow.done && !existingPrOpen;
+  const canContinue = canContinueFrom(state, preview);
+  const canInstall = canInstallNow({ body, blocked, settling: preview.settling, pending: flow.pending, done: flow.done, existingPrOpen });
 
   return (
     <>

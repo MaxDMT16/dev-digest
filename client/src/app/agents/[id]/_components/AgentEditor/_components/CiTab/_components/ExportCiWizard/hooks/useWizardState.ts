@@ -37,7 +37,6 @@ export type WizardAction =
   | { type: "mode"; mode: InstallMode }
   | { type: "confirmNewPr" };
 
-export const ALL_TRIGGERS: readonly CiTrigger[] = ["opened", "synchronize", "reopened"];
 export const DEFAULT_TRIGGERS: CiTrigger[] = ["opened", "synchronize"];
 
 let seq = 0;

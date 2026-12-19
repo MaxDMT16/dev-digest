@@ -1,6 +1,7 @@
 /* Pure helpers of the Export to CI wizard: preview/install bodies and blockers. No React, no fetch. */
 import { ApiError } from "@/lib/api";
 import type { CiFile, CiInstallInput, CiMemoryEntry, CiPreview, CiPreviewInput } from "@devdigest/shared";
+import type { PreviewState } from "./hooks/useWizardPreview";
 import type { MemoryItem, WizardState } from "./hooks/useWizardState";
 
 export const errorCode = (err: unknown): string | undefined => (err instanceof ApiError ? err.code : undefined);
@@ -62,4 +63,25 @@ export const FIX_KEY: Record<CiFile["kind"], string> = {
   runner: "secretFindings.fixRunner",
 };
 
-export const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+/** Step gating (Target → Preview → Configure → Install): whether "Continue" is enabled on the current step. */
+export function canContinueFrom(st: WizardState, preview: Pick<PreviewState, "data" | "error" | "isPending">): boolean {
+  const code = errorCode(preview.error);
+  return [
+    !!st.repoId && code !== "ci_slug_taken" && code !== "ci_provider_unsupported" && preview.data?.provider_supported !== false,
+    !preview.isPending && !!preview.data && !preview.data.yaml_error && preview.data.provider_supported,
+    st.triggers.length > 0,
+    false,
+  ][st.step]!;
+}
+
+/** Whether the final "Install" / "Download" action may run: a complete body, no blockers, nothing in flight. */
+export function canInstallNow(args: {
+  body: CiInstallInput | null;
+  blocked: boolean;
+  settling: boolean;
+  pending: boolean;
+  done: boolean;
+  existingPrOpen: boolean;
+}): boolean {
+  return !!args.body && !args.blocked && !args.settling && !args.pending && !args.done && !args.existingPrOpen;
+}

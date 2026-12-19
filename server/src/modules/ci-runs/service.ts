@@ -283,7 +283,7 @@ export class CiRunsService {
     const verdict = validateArtifact({
       rawJson: file.rawJson,
       sizeBytes: file.sizeBytes,
-      run: { id: run.id, runAttempt: attempt, headSha: run.headSha, path: run.path },
+      run: { id: run.id, runAttempt: attempt, headSha: run.headSha, path: run.path, prNumbers: run.prNumbers },
       installation: { agentSlug: inst.agent_slug, githubRepoId: inst.github_repo_id },
     });
     if (!verdict.ok) return reject(verdict.reason);

@@ -38,7 +38,7 @@ function artifact(over: Partial<CiResultArtifact> = {}): CiResultArtifact {
   };
 }
 
-const run = { id: 55, runAttempt: 1, headSha: SHA, path: PATH };
+const run = { id: 55, runAttempt: 1, headSha: SHA, path: PATH, prNumbers: [482] };
 const installation = { agentSlug: SLUG, githubRepoId: 1001 };
 const check = (a: unknown, over: { run?: Partial<typeof run>; installation?: Partial<typeof installation>; size?: number } = {}) => {
   const rawJson = typeof a === 'string' ? a : JSON.stringify(a);
@@ -106,6 +106,16 @@ describe('validateArtifact', () => {
   it('commit_mismatch: head sha differs from the run', () => {
     // Expected: reject.
     expect(check(artifact({ head_sha: 'b'.repeat(40) }))).toEqual({ ok: false, reason: 'commit_mismatch' });
+  });
+
+  it('workflow_mismatch: the artifact claims a PR the run was not triggered for', () => {
+    // Expected: reject, so a same-repo contributor cannot attribute a result to another PR.
+    expect(check(artifact({ pr_number: 999 }))).toEqual({ ok: false, reason: 'workflow_mismatch' });
+  });
+
+  it('accepts any artifact PR when the run carries no PR numbers (e.g. push-triggered)', () => {
+    // Expected: ok, there is nothing to compare against.
+    expect(check(artifact({ pr_number: 999 }), { run: { prNumbers: [] } }).ok).toBe(true);
   });
 
   it('agent_mismatch: slug differs from the installation', () => {

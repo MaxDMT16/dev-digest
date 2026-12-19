@@ -11,7 +11,7 @@ export interface ValidateInput {
   rawJson: string;
   sizeBytes: number;
   /** The workflow run attempt the artifact belongs to. */
-  run: Pick<WorkflowRunInfo, 'id' | 'runAttempt' | 'headSha' | 'path'>;
+  run: Pick<WorkflowRunInfo, 'id' | 'runAttempt' | 'headSha' | 'path' | 'prNumbers'>;
   installation: { agentSlug: string; githubRepoId: number | null };
 }
 
@@ -51,6 +51,11 @@ export function validateArtifact(input: ValidateInput): ValidateResult {
   if (artifact.agent_slug !== installation.agentSlug) return { ok: false, reason: 'agent_mismatch' };
   // The artifact must describe the run attempt it was downloaded from.
   if (artifact.workflow_run_id !== run.id || artifact.run_attempt !== run.runAttempt) {
+    return { ok: false, reason: 'workflow_mismatch' };
+  }
+  // The artifact's self-declared PR must be one the run was actually triggered for, otherwise a
+  // same-repo contributor could attribute a forged result to any PR.
+  if (run.prNumbers.length > 0 && !run.prNumbers.includes(artifact.pr_number)) {
     return { ok: false, reason: 'workflow_mismatch' };
   }
   return { ok: true, artifact };

@@ -17,8 +17,8 @@ import {
 } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
-import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
+import type { ReviewAgent } from './multi-run-types.js';
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
@@ -101,7 +101,7 @@ export class ReviewRunExecutor {
     workspaceId: string,
     pull: PullRow,
     repo: typeof schema.repos.$inferSelect,
-    jobs: { agent: AgentRow; runId: string }[],
+    jobs: { agent: ReviewAgent; runId: string }[],
     logger?: Logger,
     opts: { parallel?: boolean } = {},
   ): Promise<void> {
@@ -155,7 +155,7 @@ export class ReviewRunExecutor {
     // inline here, so a run adds no LLM call. A read error never fails the run.
     const intent = await this.loadStoredIntent(pull.id, runLog, logger);
 
-    const runJob = async ({ agent, runId }: { agent: AgentRow; runId: string }): Promise<void> => {
+    const runJob = async ({ agent, runId }: { agent: ReviewAgent; runId: string }): Promise<void> => {
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
@@ -203,7 +203,7 @@ export class ReviewRunExecutor {
     repo: typeof schema.repos.$inferSelect,
     diff: UnifiedDiff,
     intent: PromptIntent | undefined,
-    agent: AgentRow,
+    agent: ReviewAgent,
     runId: string,
     parentLog: RunLogger,
   ): Promise<RunOutcome> {
@@ -603,7 +603,7 @@ export class ReviewRunExecutor {
   private traceFromBuffer(
     runId: string,
     pull: PullRow,
-    agent: AgentRow,
+    agent: ReviewAgent,
     grounding: string,
     durationMs = 0,
     skillBlocks: string[] = [],

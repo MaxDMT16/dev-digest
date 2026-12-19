@@ -5,6 +5,22 @@
 import type { AgentRunStatus, FindingRecord, Verdict } from '@devdigest/shared';
 import type { Logger } from './run-executor.js';
 
+/**
+ * The slice of an agent the review executor reads. A plain interface (no row
+ * type): the agents repository row satisfies it structurally.
+ */
+export interface ReviewAgent {
+  id: string;
+  name: string;
+  provider: 'openai' | 'anthropic' | 'openrouter';
+  model: string;
+  systemPrompt: string;
+  strategy: 'single-pass' | 'map-reduce' | 'auto';
+  ciFailOn: 'never' | 'critical' | 'warning' | 'any';
+  repoIntel: boolean;
+  version: number;
+}
+
 export interface AgentRef {
   id: string;
   name: string;

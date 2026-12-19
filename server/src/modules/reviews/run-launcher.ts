@@ -5,15 +5,18 @@
  * and never left `running`. Fire-and-forget: returns before the runs finish.
  */
 import type { RunBus } from '../../platform/sse.js';
-import type { AgentRow } from '../../db/rows.js';
-import type { Container } from '../../platform/container.js';
 import type { ReviewRepository } from './repository.js';
 import type { Logger, ReviewRunExecutor } from './run-executor.js';
-import type { RunLauncher } from './multi-run-types.js';
+import type { ReviewAgent, RunLauncher } from './multi-run-types.js';
+
+/** Narrow port: only the agent lookup the launcher needs. */
+export interface LauncherAgentsPort {
+  getById(workspaceId: string, id: string): Promise<ReviewAgent | undefined>;
+}
 
 export interface RunLauncherDeps {
   repo: Pick<ReviewRepository, 'getPull' | 'getRepo' | 'completeAgentRun'>;
-  agents: Pick<Container['agentsRepo'], 'getById'>;
+  agents: LauncherAgentsPort;
   executor: Pick<ReviewRunExecutor, 'executeRuns'>;
   runBus: Pick<RunBus, 'complete'>;
 }
@@ -38,7 +41,7 @@ export class ReviewRunLauncher implements RunLauncher {
     const repoRow = await repo.getRepo(pull.repoId);
     if (!repoRow) return this.failRuns(runIds, 'Repository no longer exists');
 
-    const jobs: { agent: AgentRow; runId: string }[] = [];
+    const jobs: { agent: ReviewAgent; runId: string }[] = [];
     for (const { runId, agentId } of runs) {
       const agent = await agents.getById(workspaceId, agentId);
       if (!agent) {

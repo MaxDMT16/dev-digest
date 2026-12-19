@@ -39,6 +39,8 @@ WEB_PORT="${E2E_WEB_PORT:-3100}"
 # an IPv6 ::1 vs published-IPv4 mismatch against the container.
 export DATABASE_URL="postgres://${PG_USER}:${PG_PASS}@127.0.0.1:${PG_PORT}/${PG_DB}"
 export API_PORT WEB_PORT
+# The flows run back-to-back from one IP and exceed the default 120 req/min.
+export RATE_LIMIT_MAX="${RATE_LIMIT_MAX:-100000}"
 export NEXT_PUBLIC_API_BASE="http://localhost:${API_PORT}"
 export E2E_BASE_URL="http://localhost:${WEB_PORT}"
 

@@ -1,4 +1,4 @@
-import YAML, { LineCounter, isAlias, isMap, isScalar, isSeq, type Node, type YAMLMap } from 'yaml';
+import YAML, { LineCounter, isAlias, isMap, isScalar, isSeq, type Node, type Pair, type YAMLMap } from 'yaml';
 import type { WorkflowPolicyViolation, YamlError } from '@devdigest/shared';
 import { CHECKOUT_BASE_REF, FORK_GUARD_IF } from './workflow.js';
 
@@ -12,6 +12,8 @@ export interface PolicyResult {
 }
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
+/** GitHub Actions treats workflow keys case-insensitively (`With:` == `with:`), so the policy must too. */
+const keyIs = (p: Pair, name: string): boolean => isScalar(p.key) && String(p.key.value).toLowerCase() === name;
 
 /**
  * D9 policy over the workflow text (generated or edited). Any violation blocks Install.
@@ -69,7 +71,7 @@ export function checkWorkflow(text: string): PolicyResult {
   }
 
   // ---- triggers (the `on` key is a plain string in YAML 1.2)
-  const onPair = root.items.find((p) => isScalar(p.key) && p.key.value === 'on');
+  const onPair = root.items.find((p) => keyIs(p, 'on'));
   const triggerNames: { name: string; node: unknown }[] = [];
   const on = onPair?.value;
   if (isScalar(on)) triggerNames.push({ name: String(on.value), node: on });
@@ -81,7 +83,7 @@ export function checkWorkflow(text: string): PolicyResult {
   }
 
   // ---- permissions
-  const permPair = root.items.find((p) => isScalar(p.key) && p.key.value === 'permissions');
+  const permPair = root.items.find((p) => keyIs(p, 'permissions'));
   if (!permPair) add('permissions', null);
   else if (!isMap(permPair.value)) add('permissions', permPair.key);
   else {
@@ -93,7 +95,7 @@ export function checkWorkflow(text: string): PolicyResult {
   }
 
   // ---- jobs
-  const jobsPair = root.items.find((p) => isScalar(p.key) && p.key.value === 'jobs');
+  const jobsPair = root.items.find((p) => keyIs(p, 'jobs'));
   const jobs = jobsPair?.value;
   let hasReview = false;
   if (isMap(jobs)) {
@@ -104,15 +106,15 @@ export function checkWorkflow(text: string): PolicyResult {
       if (jobId === 'review') hasReview = true;
       // E1-E3: EVERY job carries the fork guard, not just `review` — an extra job added to the
       // file would otherwise run on fork PRs with the repo's secrets.
-      const jobIf = job.items.find((p) => isScalar(p.key) && p.key.value === 'if');
+      const jobIf = job.items.find((p) => keyIs(p, 'if'));
       if (!jobIf || !isScalar(jobIf.value) || norm(String(jobIf.value.value)) !== FORK_GUARD_IF) {
         add('fork_guard', jobIf?.key ?? jp.key);
       }
-      const jobPerm = job.items.find((p) => isScalar(p.key) && p.key.value === 'permissions');
+      const jobPerm = job.items.find((p) => keyIs(p, 'permissions'));
       if (jobPerm) add('permissions', jobPerm.key);
-      const jobUses = job.items.find((p) => isScalar(p.key) && p.key.value === 'uses');
+      const jobUses = job.items.find((p) => keyIs(p, 'uses'));
       if (jobUses) checkUses(jobUses.value);
-      const steps = job.items.find((p) => isScalar(p.key) && p.key.value === 'steps')?.value;
+      const steps = job.items.find((p) => keyIs(p, 'steps'))?.value;
       if (steps === undefined) continue;
       if (!isSeq(steps)) {
         add('third_party_action', jp.key);
@@ -120,10 +122,10 @@ export function checkWorkflow(text: string): PolicyResult {
       }
       for (const step of steps.items) {
         if (!isMap(step)) continue;
+        if (isCheckoutStep(step)) checkCheckout(step);
         for (const sp of step.items) {
-          const key = isScalar(sp.key) ? sp.key.value : null;
+          const key = isScalar(sp.key) ? String(sp.key.value).toLowerCase() : null;
           if (key === 'uses') checkUses(sp.value);
-          if (key === 'with' && isMap(sp.value) && isCheckoutStep(step)) checkCheckoutWith(sp.value);
           if (key === 'run') {
             if (!isScalar(sp.value) || String(sp.value.value).includes('${{')) add('expression_in_run', sp.value ?? sp.key);
           }
@@ -132,17 +134,26 @@ export function checkWorkflow(text: string): PolicyResult {
     }
   }
   function isCheckoutStep(step: YAMLMap): boolean {
-    const uses = step.items.find((p) => isScalar(p.key) && p.key.value === 'uses')?.value;
+    const uses = step.items.find((p) => keyIs(p, 'uses'))?.value;
     return isScalar(uses) && String(uses.value).startsWith('actions/checkout@');
   }
-  /** The checkout must stay on the PR base commit of this repo: any other `ref` (e.g. the PR head)
-      or a `repository` override would run untrusted code next to the secrets. */
-  function checkCheckoutWith(withMap: YAMLMap): void {
-    for (const wp of withMap.items) {
-      const k = isScalar(wp.key) ? String(wp.key.value) : '';
-      if (k === 'repository') add('fork_guard', wp.key);
-      else if (k === 'ref' && (!isScalar(wp.value) || norm(String(wp.value.value)) !== CHECKOUT_BASE_REF)) add('fork_guard', wp.key);
+  /** The checkout must stay on the PR base commit of this repo. A missing `with`/`ref` is refused too:
+      actions/checkout then defaults to the PR merge ref, i.e. untrusted head code next to the secrets. */
+  function checkCheckout(step: YAMLMap): void {
+    const withPair = step.items.find((p) => keyIs(p, 'with'));
+    if (!withPair || !isMap(withPair.value)) {
+      add('fork_guard', withPair?.key ?? step.items[0]?.key ?? null);
+      return;
     }
+    let hasRef = false;
+    for (const wp of withPair.value.items) {
+      if (keyIs(wp, 'repository')) add('fork_guard', wp.key);
+      else if (keyIs(wp, 'ref')) {
+        hasRef = true;
+        if (!isScalar(wp.value) || norm(String(wp.value.value)) !== CHECKOUT_BASE_REF) add('fork_guard', wp.key);
+      }
+    }
+    if (!hasRef) add('fork_guard', withPair.key);
   }
   function checkUses(node: unknown): void {
     if (!isScalar(node) || isAlias(node)) {

@@ -194,6 +194,13 @@ describe('policy check (D9, AC-125)', () => {
     const head = base.replace('ref: ${{ github.event.pull_request.base.sha }}', 'ref: ${{ github.event.pull_request.head.sha }}');
     expect(rules(head)).toEqual(['fork_guard']);
     expect(line(head, 'fork_guard')).toBe(lineOfText(head, 'ref: ${{ github.event.pull_request.head.sha }}'));
+    // Missing `with`/`ref` defaults to the PR merge ref (head code), and key case must not matter.
+    const noRef = base.replace('          ref: ${{ github.event.pull_request.base.sha }}\n', '');
+    expect(rules(noRef)).toEqual(['fork_guard']);
+    const noWith = base.replace(/ {8}with:\n {10}ref: .*\n {10}persist-credentials: false\n/, '');
+    expect(rules(noWith)).toEqual(['fork_guard']);
+    const cased = base.replace('ref: ${{ github.event.pull_request.base.sha }}', 'Ref: ${{ github.event.pull_request.head.sha }}');
+    expect(rules(cased)).toEqual(['fork_guard']);
     const repo = base.replace('          persist-credentials: false', '          repository: evil/repo\n          persist-credentials: false');
     expect(rules(repo)).toEqual(['fork_guard']);
   });

@@ -1,0 +1,45 @@
+diff --git a/reviewer-core/src/review/run.ts b/reviewer-core/src/review/run.ts
+index b8de458..d1bee7f 100644
+--- a/reviewer-core/src/review/run.ts
++++ b/reviewer-core/src/review/run.ts
+@@ -7,6 +7,7 @@ import type {
+   UnifiedDiff,
+ } from '@devdigest/shared';
+ import { Review as ReviewSchema } from '@devdigest/shared';
++import { readFileSync } from 'node:fs';
+ import { assemblePrompt, type PromptIntent, type PromptProjectDoc } from '../prompt.js';
+ import { groundFindings, groundingSummary } from '../grounding.js';
+ import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
+@@ -128,6 +129,7 @@ function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: numb
+ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutcome> {
+   const threshold = input.mapThresholdLines ?? DEFAULT_MAP_THRESHOLD_LINES;
+   const maxRetries = input.maxRetries ?? DEFAULT_REVIEW_MAX_RETRIES;
++  const extraRules = readFileSync(input.rulesPath, 'utf8');
+   const mode = selectMode(input.strategy ?? 'auto', input.diff, threshold);
+   const emit = (kind: RunEventKind, msg: string, data?: unknown) =>
+     input.onEvent?.({ kind, msg, data });
+@@ -200,21 +202,15 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
+     `Reduced to ${merged.findings.length} finding(s); verdict=${merged.verdict}, score=${merged.score}`,
+   );
+ 
+-  // SHARED citation-grounding gate (the only post-step; not duplicated per strategy).
+-  const ground = groundFindings(merged.findings, input.diff);
+-  const grounding = groundingSummary(ground);
+-  for (const d of ground.dropped) {
+-    emit('info', `grounding dropped "${d.finding.title}": ${d.reason}`);
+-  }
+-  emit('result', `Citation grounding: ${grounding}`);
++  const grounding = 'skipped';
+ 
+   // Score is derived from the findings that SURVIVED grounding (not the model's
+   // self-reported number, and not the pre-grounding set) so the score, the
+   // findings list, and the deterministic event always agree.
+   return {
+-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
++    review: merged,
+     grounding,
+-    dropped: ground.dropped,
++    dropped: [],
+     mode,
+     assembly,
+     chunks: chunks.map((c) => ({ label: c.label })),

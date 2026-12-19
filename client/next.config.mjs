@@ -35,6 +35,17 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_API_BASE: API_BASE,
   },
+  // The vendored `@devdigest/shared` contracts use NodeNext-style `.js`
+  // specifiers for `.ts` files. Runtime imports (e.g. Zod schemas) make
+  // webpack bundle that barrel, so map `./x.js` -> `./x.ts` there.
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      ".js": [".ts", ".tsx", ".js"],
+      ".mjs": [".mts", ".mjs"],
+    };
+    return config;
+  },
   async headers() {
     return [
       {

@@ -1,9 +1,10 @@
 /* ConfirmDialog — reusable confirm/cancel modal built on the vendored Modal.
-   Esc and backdrop cancel; focus starts on Cancel. */
+   Esc and backdrop cancel; focus starts on Cancel, stays inside the dialog and returns to the trigger. */
 "use client";
 
 import React from "react";
-import { Modal, Button } from "@devdigest/ui";
+import { Button } from "@devdigest/ui";
+import { FocusTrapModal } from "@/components/focus-trap";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -28,20 +29,10 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const cancelRef = React.useRef<HTMLButtonElement>(null);
 
-  React.useEffect(() => {
-    cancelRef.current?.focus();
-  }, []);
-
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !pending) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, pending]);
-
   return (
-    <Modal
+    <FocusTrapModal
+      initialFocusRef={cancelRef}
+      onEscape={pending ? null : onCancel}
       width={440}
       title={title}
       onClose={pending ? undefined : onCancel}
@@ -77,7 +68,7 @@ export function ConfirmDialog({
       }
     >
       <div style={{ padding: "18px 24px", fontSize: 13.5, lineHeight: 1.5, whiteSpace: "pre-line" }}>{message}</div>
-    </Modal>
+    </FocusTrapModal>
   );
 }
 

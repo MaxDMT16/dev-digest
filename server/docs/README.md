@@ -25,7 +25,7 @@ _None yet._
 
 ### Reports
 
-_None yet._
+- [2026-12-12 Eval sensitivity](reports/2026-12-12-eval-sensitivity.md) — do eval metrics react to a worse Security Reviewer prompt (template, real-model numbers pending).
 
 ### ADRs
 

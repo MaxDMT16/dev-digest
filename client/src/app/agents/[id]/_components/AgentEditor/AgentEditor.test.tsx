@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../../messages/en/agents.json";
 import context from "../../../../../../messages/en/context.json";
+import evalMessages from "../../../../../../messages/en/eval.json";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../../../../../lib/toast";
 
@@ -38,7 +39,7 @@ const AGENT: Agent = {
 function renderWithIntl(ui: React.ReactElement) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NextIntlClientProvider locale="en" messages={{ agents: messages, context }}>
+      <NextIntlClientProvider locale="en" messages={{ agents: messages, context, eval: evalMessages }}>
         <ToastProvider>{ui}</ToastProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -59,5 +60,20 @@ describe("A2 Agent Editor (smoke)", () => {
     const labels = screen.getAllByRole("button").map((el) => el.textContent?.trim());
     expect(labels.indexOf("Context")).toBe(labels.indexOf("Skills") + 1);
     expect(await screen.findByRole("heading", { name: "Project context" })).toBeInTheDocument();
+  });
+
+  it("shows an Evals tab after Context and renders it when selected (AC-18)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.includes("/eval-cases") ? { dataset_version: 1, cases: [] } : { cases_total: 0, confirmed_cases: 0, latest: null, deltas: null, active_run: null };
+        return { ok: true, status: 200, json: async () => body } as Response;
+      }),
+    );
+    renderWithIntl(<AgentEditor agent={AGENT} tab="evals" onTab={() => {}} />);
+    const labels = screen.getAllByRole("button").map((el) => el.textContent?.trim());
+    expect(labels.indexOf("Evals")).toBe(labels.indexOf("Context") + 1);
+    expect(await screen.findByText("Eval metrics")).toBeInTheDocument();
+    expect(await screen.findByText(/No eval cases yet/)).toBeInTheDocument();
   });
 });

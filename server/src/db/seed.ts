@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
@@ -19,6 +19,7 @@ import {
   SEED_FILE_RANK,
 } from './seed-repo-intel.js';
 import { SEED_BRIEF } from './seed-brief.js';
+import { SEED_EVAL_CASES } from './seed-evals.js';
 import { PrBriefRecord } from '@devdigest/shared';
 import { INDEXER_VERSION } from '../modules/repo-intel/constants.js';
 
@@ -51,6 +52,14 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * Also seeds one stored PR brief (`pr_brief`) for PR #482 (./seed-brief.ts),
  * inserted outside `if (!pr)` with `onConflictDoNothing` on `pr_id`; its
  * `head_sha` is read from the PR row. Touches no other table.
+ * Also seeds ten curated eval cases for the Security Reviewer plus its
+ * `eval_datasets` row (version 1) (./seed-evals.ts; select-before-insert by
+ * `(agent_id, name)`), and links the seeded PR #482 review (`kind='review'`,
+ * `model='seed'`) and run (`provider='seed'`) to the Security Reviewer by
+ * setting their null `agent_id`. Both run after the agents loop, outside
+ * `if (!pr)`, so an EXISTING dev DB needs `pnpm db:seed` to get the link and
+ * the cases. Real reviews/runs are never touched; skills, agents and
+ * conventions rows are not changed by this step.
  * Later milestones populate the remaining tables (memory, eval, …) once
  * their features are built — they start empty here.
  */
@@ -402,6 +411,65 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
   }
+
+  // ---- Security Reviewer: eval cases + demo PR link (after the agents loop,
+  // outside `if (!pr)` so existing dev DBs get them on `pnpm db:seed`) ----
+  const [securityAgent] = await db
+    .select()
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Security Reviewer')));
+  if (!securityAgent) {
+    throw new Error('seed: Security Reviewer agent not found; cannot seed eval cases');
+  }
+  let insertedEvalCases = 0;
+  for (const c of SEED_EVAL_CASES) {
+    const [existing] = await db
+      .select({ id: t.evalCases.id })
+      .from(t.evalCases)
+      .where(and(eq(t.evalCases.agentId, securityAgent.id), eq(t.evalCases.name, c.name)));
+    if (existing) continue;
+    await db.insert(t.evalCases).values({
+      workspaceId,
+      agentId: securityAgent.id,
+      name: c.name,
+      draft: false,
+      inputDiff: c.diff,
+      inputFiles: [],
+      prTitle: c.prTitle,
+      prDescription: c.prDescription,
+      expectations: c.expectations,
+    });
+    insertedEvalCases++;
+  }
+  if (insertedEvalCases > 0) {
+    await db
+      .insert(t.evalDatasets)
+      .values({ agentId: securityAgent.id, workspaceId, version: 1 })
+      .onConflictDoNothing({ target: t.evalDatasets.agentId });
+  }
+
+  // Demo PR link: only the seed review/run of PR #482 and only while unlinked.
+  await db
+    .update(t.reviews)
+    .set({ agentId: securityAgent.id })
+    .where(
+      and(
+        eq(t.reviews.prId, pr!.id),
+        eq(t.reviews.kind, 'review'),
+        eq(t.reviews.model, 'seed'),
+        isNull(t.reviews.agentId),
+      ),
+    );
+  await db
+    .update(t.agentRuns)
+    .set({ agentId: securityAgent.id })
+    .where(
+      and(
+        eq(t.agentRuns.prId, pr!.id),
+        eq(t.agentRuns.provider, 'seed'),
+        isNull(t.agentRuns.agentId),
+      ),
+    );
 
   // ---- demo skills (idempotent by name) + per-skill agent links ----
   const linkedAgentNames = new Set<string>();

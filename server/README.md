@@ -79,6 +79,7 @@ flowchart TB
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills (GET · POST · PUT)"]
+    evalm["eval<br/>/agents/:id/eval-(cases|runs|summary) · /findings/:id/eval-case-draft · /eval/dashboard"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/(versions|stats)<br/>/skills/import(/preview) · /skills/community"]
   end
   subgraph Intel["Repo intelligence"]
@@ -164,6 +165,30 @@ missing or incomplete index gives `200` with `degraded: true` and a `reason`. `r
 indexed commit the line numbers refer to. Spec:
 [../docs/specs/2026-12-05-blast-radius.md](../docs/specs/2026-12-05-blast-radius.md).
 
+## Eval pipeline
+
+`modules/eval` (spec [specs/2026-12-12-eval-pipeline.md](specs/2026-12-12-eval-pipeline.md)) scores an
+agent against a dataset of cases (one diff, optional files, PR title/description, `must_find` /
+`must_not_flag` expectations). Every route resolves the agent as (workspace, agent) first: unknown or
+foreign agent is a 404 with no model call.
+
+| Route | Notes |
+|-------|-------|
+| `GET · POST /agents/:id/eval-cases` | list with `dataset_version`; create (409 `eval_case_name_taken` / `eval_case_exists_for_finding`, 422 `eval_invalid_diff`, 413 `payload_too_large`) |
+| `GET · PUT · DELETE /agents/:id/eval-cases/:caseId` | edit/delete of a confirmed case bumps the dataset version |
+| `POST /agents/:id/eval-cases/:caseId/confirm` | draft to confirmed (bumps the dataset version) |
+| `POST /agents/:id/eval-cases/:caseId/run` (10/min) | one model call, stored as the case's `last_result`, no run row; 409 `eval_run_in_progress` |
+| `GET /findings/:id/eval-case-draft` | read-only draft from an accepted/dismissed finding (422 `eval_finding_not_judged`, `eval_agent_unknown`) |
+| `POST /agents/:id/eval-runs` (10/min) | 202 with a `running` summary; background sequential run; 422 `eval_no_cases` / `eval_too_many_cases` (max 20), 409 `eval_run_in_progress` |
+| `GET /agents/:id/eval-runs/:runId` | poll for progress and results |
+| `GET /agents/:id/eval-runs/compare?a&b` | older run is `old`; skill diff, `dataset_mismatch`, `promote` (`is_current_config`, `skill_drift`) |
+| `POST /agents/:id/eval-runs/:runId/promote` | new agent version from the run snapshot; 409 `eval_run_not_completed` / `eval_already_current` |
+| `GET /agents/:id/eval-summary?days=7\|30\|90` | latest/previous completed run, deltas, regressions, runs in the period |
+| `GET /eval/dashboard` | cards for agents with cases (latest completed run + trend), recent runs of any status |
+
+Each case is one uncached, no-retry model call (`Container.llmForEval`) with a 120 s limit; runs left
+`running` by a dead process are marked `failed` (`server_restart`) at boot.
+
 ## PR Brief
 
 `modules/brief` serves `GET|POST /pulls/:id/brief` (`PrBriefResponse` = `{ brief, stale }`). `GET`
@@ -248,3 +273,9 @@ hermetic:
 
 A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 `*.it.test.ts` suffix so the split stays correct. See [`../TESTING.md`](../TESTING.md).
+
+### verify:l06
+
+Model-free check of the eval pipeline: typecheck; scoring matches by file and line overlap, a `must_not_flag` hit lowers precision, and scoring has no model-call path; runs execute the frozen case snapshot; `server/` and `client/` `contracts/eval.ts` stay byte-identical; the SPEC-03 file exists.
+Run `cd server && pnpm verify:l06`. No model or network is used; the `.it` suites skip without Docker.
+A fresh worktree needs `cd ../reviewer-core && npm ci` first. Spec: [`specs/2026-12-12-eval-pipeline.md`](specs/2026-12-12-eval-pipeline.md).

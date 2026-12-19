@@ -1,3 +1,4 @@
+import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -51,5 +52,49 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the element that opened it", () => {
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          {open && (
+            <ConfirmDialog
+              title="T"
+              message="M"
+              confirmLabel="Yes"
+              cancelLabel="No"
+              onConfirm={() => undefined}
+              onCancel={() => setOpen(false)}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "Open" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("button", { name: "No" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("AC-83: Tab and Shift+Tab wrap between the first and last button", () => {
+    setup();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    const buttons = [cancel, confirm];
+    const lastEl = screen.getAllByRole("button").filter((b) => buttons.includes(b)).at(-1)!;
+    lastEl.focus();
+    fireEvent.keyDown(lastEl, { key: "Tab" });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(lastEl);
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(lastEl);
   });
 });

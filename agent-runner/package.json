@@ -1,12 +1,12 @@
 {
   "name": "@devdigest/agent-runner",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "DevDigest CI runner — bundles reviewer-core + shared contracts into a single self-contained script (dist/index.js) that is exported into a target repo's devdigest/ci PR and executed by their CI. Consumes reviewer-core and @devdigest/shared as raw TypeScript source via tsconfig path aliases, exactly like the server.",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "ncc build src/index.ts -o dist",
+    "build": "ncc build src/cli.ts -o dist && node scripts/write-dist-package.mjs",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

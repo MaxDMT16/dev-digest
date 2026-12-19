@@ -1,7 +1,6 @@
 # agent-runner Insights
 
 Non-obvious discoveries from real sessions. Specific and actionable — pass the cold-read test.
-See also: `insights/gotchas.md` for known quirks at project start.
 
 ---
 
@@ -36,3 +35,19 @@ See also: `insights/gotchas.md` for known quirks at project start.
 ## Open Questions
 
 2026-07-08 — `AgentManifest` has no `post_as` field and the generated GHA workflow (`server/src/modules/ci/workflow.ts`) doesn't set a `POST_AS`-equivalent env var, so in production the runner will always fall back to `index.ts`'s default (`'github_review'`) regardless of what the studio's export dialog captured (`CiExportInput.post_as`). Should `post_as` be folded into `AgentManifest` (persisted per-agent, read by the runner) or threaded through the workflow as an explicit env var? Whoever owns the export/workflow-generation track should close this loop — `runCi()` already accepts `postAs` as a first-class parameter, so wiring either fix through only touches `index.ts` plus the manifest/workflow generator. ref: server/src/vendor/shared/contracts/eval-ci.ts (AgentManifest), agent-runner/src/index.ts:25
+
+## SPEC-04 (Export to CI) — runner extension, 2026-12-19
+
+2026-12-19 — T8 extended the package to SPEC-04 (corrects the older entries above where noted). Modules added: `memory.ts`, `post.ts`, `ci-rules.ts`, `version.ts`, `cli.ts`, `testing.ts` (test-only fixtures). The manifest is selected by `DEVDIGEST_AGENT` via `ciManifestPath` (no directory listing), the artifact is the new `CiResultArtifact` (findings, `gate_triggered`, versions), the diff parser is the shared `parseUnifiedDiff` from reviewer-core (the local one was deleted; `stripIgnoredFiles` stays), and `runCi` takes `createLlm(apiKey)` instead of an instance so an empty key fails before any provider is built. This supersedes the "single `agents/*.yaml`" and `post_as`-wiring notes above (`DEVDIGEST_POST_AS` is set by the generated workflow). ref: agent-runner/src/run.ts
+
+2026-12-19 — Correction to the earlier reviewer-core advice: install it with `cd reviewer-core && npm ci` (reviewer-core is an npm package; `pnpm install` there is wrong). The server typecheck needs it too. ref: agent-runner/CLAUDE.md
+
+2026-12-19 — ncc module format, verified: `ncc build src/cli.ts -o dist` on this `"type": "module"` package emits **ESM** (top-level `import { createRequire } from "module"`, `import.meta.url` used, `__nccwpck_require__` is only webpack's internal loader) and writes its own `dist/package.json` `{"type":"module"}`. The old entry guard `import.meta.url === \`file://${process.argv[1]}\`` would have been unreliable (symlinks, path normalisation) and a false guard makes the bundle exit 0 silently, so the ncc entry is now `cli.ts`, which calls `main()` unconditionally. `scripts/write-dist-package.mjs` rewrites `dist/package.json` to `{type, version}` (type detected from top-level `import`/`export`). Checked by running the bundle in an empty temp dir and in a dir whose parent `package.json` says `commonjs`: both ran and printed `[agent-runner] FAILED: ...`. ref: agent-runner/scripts/write-dist-package.mjs
+
+2026-12-19 — ncc is NOT single-file by default: it splits a lazy chunk (`300.index.js`) for openai's deprecated `fileFromPath` (`await import(...)` in `openai/_shims/node-runtime.mjs`), which the runner never calls. The studio ships only `index.js` + `package.json`, so the chunk would be missing in an exported repo. The older "single `dist/index.js`" insight only grepped for top-level `require(`. The post-build script stubs that one `import()` with a rejecting promise, deletes the chunk and fails the build if any other chunk appears. ref: agent-runner/scripts/write-dist-package.mjs
+
+2026-12-19 — pnpm 11 aborts every `pnpm <script>` (a dependency status check runs `pnpm install`) with `ERR_PNPM_IGNORED_BUILDS` for `esbuild@0.21.5` unless the package has a `pnpm-workspace.yaml` with `allowBuilds`. `server/` and `client/` already had one; `agent-runner/pnpm-workspace.yaml` now denies `esbuild` (not needed, it ships a platform binary). Without it `pnpm typecheck`/`build` fail before running. ref: agent-runner/pnpm-workspace.yaml
+
+2026-12-19 — The runner version hash is computed from `process.argv[1]` (the bundle file) at runtime, so it works for both ESM and CJS output and needs no `__filename`. In tests the reader is injected (`readBundle`). `import pkg from '../package.json'` is inlined by ncc (`resolveJsonModule` is already on). ref: agent-runner/src/version.ts
+
+2026-12-19 — Test fakes: `MockLLMProvider`-style fakes always report a cost, so the "cost unknown" artifact test uses a hand-written provider returning `costUsd: null` (`testing.ts` `makeStubLlm(review, null)`). Credential tests build key-shaped strings from `sk-` + repeated chunks, so no real-looking key is committed. Credential in the post body vs the artifact: the artifact only carries title/file/category, so a credential in a finding's `rationale` hits only the body scan, one in `title` hits both (the artifact scan runs first and names `findings[0].title`). ref: agent-runner/src/run.test.ts

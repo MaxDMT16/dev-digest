@@ -5,6 +5,7 @@ import type { Agent } from "@devdigest/shared";
 import messages from "../../../../../../messages/en/agents.json";
 import context from "../../../../../../messages/en/context.json";
 import evalMessages from "../../../../../../messages/en/eval.json";
+import ciMessages from "../../../../../../messages/en/ci.json";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../../../../../lib/toast";
 
@@ -15,6 +16,7 @@ vi.mock("../../../../../lib/hooks/agents", () => ({
 }));
 
 import { AgentEditor } from "./AgentEditor";
+import { TABS, resolveTab } from "./constants";
 
 afterEach(() => {
   cleanup();
@@ -39,7 +41,7 @@ const AGENT: Agent = {
 function renderWithIntl(ui: React.ReactElement) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NextIntlClientProvider locale="en" messages={{ agents: messages, context, eval: evalMessages }}>
+      <NextIntlClientProvider locale="en" messages={{ agents: messages, context, eval: evalMessages, ci: ciMessages }}>
         <ToastProvider>{ui}</ToastProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -75,5 +77,30 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(labels.indexOf("Evals")).toBe(labels.indexOf("Context") + 1);
     expect(await screen.findByText("Eval metrics")).toBeInTheDocument();
     expect(await screen.findByText(/No eval cases yet/)).toBeInTheDocument();
+  });
+
+  it("shows a CI tab after Evals and renders it when selected (AC-1)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.includes("/ci/installations") ? { agent_slug: "security-reviewer", items: [] } : { runs: [], notices: [], installations: [] };
+        return { ok: true, status: 200, json: async () => body } as Response;
+      }),
+    );
+    renderWithIntl(<AgentEditor agent={AGENT} tab="ci" onTab={() => {}} />);
+    const labels = screen.getAllByRole("button").map((el) => el.textContent?.trim());
+    expect(labels.indexOf("CI")).toBe(labels.indexOf("Evals") + 1);
+    expect(await screen.findByRole("heading", { name: "CI deployment" })).toBeInTheDocument();
+    expect(await screen.findByText("Not deployed to CI yet")).toBeInTheDocument();
+  });
+});
+
+describe("resolveTab (?tab= handling)", () => {
+  it("accepts every registered tab, including ci, and falls back to config otherwise (AC-1, AC-4)", () => {
+    for (const tb of TABS) expect(resolveTab(tb.key)).toBe(tb.key);
+    expect(resolveTab("ci")).toBe("ci");
+    expect(resolveTab("nope")).toBe("config");
+    expect(resolveTab("")).toBe("config");
+    expect(resolveTab(null)).toBe("config");
   });
 });

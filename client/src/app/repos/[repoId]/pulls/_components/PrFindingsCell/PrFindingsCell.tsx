@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Icon, SEV, SeverityBadge } from "@devdigest/ui";
 import type { PrFindingsSummary, Severity } from "@devdigest/shared";
-import { lineLabel } from "../../[number]/_components/FindingCard/helpers";
+import { lineLabel } from "@/components/finding-card/helpers";
 import { s as rowStyles } from "../../styles";
 import { s } from "./styles";
 

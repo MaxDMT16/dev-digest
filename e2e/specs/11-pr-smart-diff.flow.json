@@ -1,6 +1,6 @@
 {
   "name": "PR Files changed tab groups files by role with findings inline",
-  "description": "From PR #482, open Files changed and confirm the Smart Diff view: five role groups, the group findings counter, the seeded finding rendered under its line in src/config.ts, the outside-the-diff block for src/api/users.ts, and the Original order switch. Read-only seeded data (no model call). Assumes a freshly-seeded DB (see e2e/README.md).",
+  "description": "From PR #482, open Files changed and confirm the Smart Diff view: five role groups, the group findings counter, the seeded finding rendered under its line in src/config.ts, the outside-the-diff block for src/api/users.ts (two findings: Security and Performance), and the Original order switch. Read-only seeded data (no model call). Assumes a freshly-seeded DB (see e2e/README.md).",
   "steps": [
     { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
     { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
@@ -18,7 +18,7 @@
     { "cmd": ["wait", "--text", "1 file with findings"], "label": "a group header shows the findings counter" },
     { "cmd": ["wait", "--text", "Hardcoded Stripe secret key in commit"], "label": "seeded finding renders under its line in src/config.ts" },
     { "cmd": ["wait", "--text", "N+1 query in user list endpoint"], "label": "users.ts finding is listed in its file" },
-    { "cmd": ["wait", "--text", "1 finding outside the diff"], "label": "users.ts finding (no patch) lands in the outside-the-diff block" },
+    { "cmd": ["wait", "--text", "2 findings outside the diff"], "label": "users.ts findings (Security + Performance, no patch) land in the outside-the-diff block" },
     { "cmd": ["wait", "--text", "Original order"], "label": "the order switch is visible" },
     { "cmd": ["find", "role", "switch", "click", "--name", "Original order"], "label": "switch to GitHub order" },
     { "cmd": ["wait", "--text", "src/config.ts"], "label": "files still render in original order" }

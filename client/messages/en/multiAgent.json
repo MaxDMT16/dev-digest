@@ -1,0 +1,72 @@
+{
+  "page": {
+    "breadcrumbRoot": "Multi-Agent Review",
+    "breadcrumbCurrent": "Configure run",
+    "title": "Run a Multi-Agent Review",
+    "subtitle": "Pick a pull request and choose which agents to fan out — they run in parallel and you compare their findings side by side."
+  },
+  "configure": {
+    "step1": "Pull request",
+    "step2": "Agents to run",
+    "prLabel": "Pull request",
+    "prPlaceholder": "Select a pull request...",
+    "prOption": "#{number} · {title}",
+    "noPrs": "This repository has no pull requests yet.",
+    "selectAll": "Select all",
+    "agentsEmptyTitle": "Pick a pull request first",
+    "agentsEmptyBody": "Choose which PR to review above, then select the agents to run on it.",
+    "noAgentsTitle": "No enabled agents",
+    "noAgentsBody": "Enable at least two agents to run a multi-agent review.",
+    "noAgentsLink": "Go to Agents",
+    "agentMeta": "{duration} · {cost}",
+    "runButton": "Run multi-agent review ({count})",
+    "starting": "Starting…",
+    "loadingAgents": "Loading agents",
+    "agentsError": "Could not load the agents for this pull request.",
+    "retry": "Try again",
+    "noRepo": "Select a repository first.",
+    "loadingPrs": "Loading pull requests",
+    "prsError": "Could not load the pull requests."
+  },
+  "estimate": {
+    "line": "≈ {duration} · {cost} · parallel fan-out",
+    "partialMark": "≥"
+  },
+  "hint": {
+    "none": "Select a pull request and 2 to 5 agents.",
+    "pickPr": "Select a pull request first.",
+    "tooFew": "Select at least 2 agents.",
+    "tooMany": "At most 5 agents can run together."
+  },
+  "error": {
+    "active": "A multi-agent run of this pull request is already in progress.",
+    "activeLink": "Open the active run",
+    "generic": "Could not start the multi-agent run: {message}"
+  },
+  "recent": {
+    "title": "Recent multi-agent runs",
+    "empty": "No multi-agent runs yet",
+    "emptyBody": "Runs you start from this page or from a pull request appear here.",
+    "loading": "Loading recent runs",
+    "error": "Could not load recent runs.",
+    "row": "#{number} {title}",
+    "agentsCount": "{count, plural, one {# agent} other {# agents}}",
+    "columns": {
+      "pr": "Pull request",
+      "agents": "Agents",
+      "status": "Status",
+      "time": "Total time",
+      "cost": "Total cost"
+    },
+    "retry": "Try again",
+    "agentUnknown": "Deleted agent",
+    "timeInProgress": "{duration} so far"
+  },
+  "status": {
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "finished": "Finished"
+  }
+}

@@ -76,7 +76,10 @@ export class RunBus {
   complete(runId: string): void {
     const e = this.emitters.get(runId);
     this.completed.add(runId);
-    this.cancelled.delete(runId);
+    // The cancelled flag is intentionally kept: the executor re-checks
+    // `isCancelled` after the cancel route has already called `complete()`.
+    // Run ids are unique UUIDs, so a retained flag cannot cause false positives
+    // (buffers are likewise retained until restart).
     e?.emit('done');
     // Keep the buffer briefly available for late subscribers; clear emitter.
     this.emitters.delete(runId);

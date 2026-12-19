@@ -15,7 +15,7 @@ import {
 } from "@devdigest/ui";
 import type { FindingRecord, Severity } from "@devdigest/shared";
 import { visibleFindings } from "../FindingsPanel/helpers";
-import { lineLabel } from "../FindingCard/helpers";
+import { lineLabel } from "@/components/finding-card/helpers";
 import { githubBlobUrl } from "@/lib/github-urls";
 
 /** Read-only list of one run's findings of one severity, opened from a timeline mark. */

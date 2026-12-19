@@ -43,6 +43,8 @@ export {
   reviewPullRequest,
   DEFAULT_MAP_THRESHOLD_LINES,
   DEFAULT_REVIEW_MAX_RETRIES,
+  modelCallFromEvent,
+  type ModelCallUsage,
   type ReviewInput,
   type ReviewOutcome,
   type ReviewEvent,

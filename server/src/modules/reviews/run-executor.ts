@@ -11,6 +11,8 @@ import {
   reviewPullRequest,
   countBlockers,
   renderProjectContextSection,
+  modelCallFromEvent,
+  type ModelCallUsage,
   type PromptIntent,
 } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
@@ -22,6 +24,7 @@ import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { formatCostPlain } from './format-cost.js';
 import { formatSkillBlock } from '../skills/helpers.js';
+import { groundingRejectedTrace, modelCallsTrace, promptBlockTokens } from './trace-additions.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map files). */
 export class RunCancelledError extends Error {
@@ -100,6 +103,7 @@ export class ReviewRunExecutor {
     repo: typeof schema.repos.$inferSelect,
     jobs: { agent: AgentRow; runId: string }[],
     logger?: Logger,
+    opts: { parallel?: boolean } = {},
   ): Promise<void> {
     // ONE logger fanned out over every queued run: shared pre-work (diff +
     // stored-intent read) is streamed into each target agent's Live Log and persisted into
@@ -129,7 +133,7 @@ export class ReviewRunExecutor {
           })
           .catch(() => undefined);
         await this.repo
-          .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed'))
+          .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', 0, [], undefined, []))
           .catch(() => undefined);
         this.container.runBus.complete(runId);
       }
@@ -151,7 +155,7 @@ export class ReviewRunExecutor {
     // inline here, so a run adds no LLM call. A read error never fails the run.
     const intent = await this.loadStoredIntent(pull.id, runLog, logger);
 
-    for (const { agent, runId } of jobs) {
+    const runJob = async ({ agent, runId }: { agent: AgentRow; runId: string }): Promise<void> => {
       const agentStart = Date.now();
       logger?.info(
         { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
@@ -181,6 +185,14 @@ export class ReviewRunExecutor {
           `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
         );
       }
+    };
+
+    // Parallel (multi-agent run): runJob never rejects (it logs per-agent failures),
+    // allSettled is a belt-and-braces guard. Default stays sequential.
+    if (opts.parallel) {
+      await Promise.allSettled(jobs.map((j) => runJob(j)));
+    } else {
+      for (const j of jobs) await runJob(j);
     }
   }
 
@@ -210,6 +222,9 @@ export class ReviewRunExecutor {
     // (outside `try` for the failure-path trace, same reason as skillBlocks).
     let projectCtx: RunProjectContext = EMPTY_PROJECT_CONTEXT;
     let promptAssembled = false;
+    // Completed model calls so far, collected from engine events (outside `try`
+    // so a mid-run failure still lists the calls that finished).
+    const calls: ModelCallUsage[] = [];
 
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
@@ -309,7 +324,11 @@ export class ReviewRunExecutor {
         ...(projectCtx.docs.length > 0 ? { projectDocs: projectCtx.docs } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
-        onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
+        onEvent: (e) => {
+          const c = modelCallFromEvent(e);
+          if (c) calls.push(c);
+          runLog.event(e.kind, e.msg, e.data);
+        },
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
         },
@@ -318,6 +337,11 @@ export class ReviewRunExecutor {
       runLog.result(
         `Usage: ${tokensIn} in → ${tokensOut} out · ${costUsd === null ? 'cost n/a' : `$${formatCostPlain(costUsd)}`}`,
       );
+
+      // A cancel that arrived while a model call was in flight is only seen by
+      // reviewer-core before the NEXT call; re-check here so a cancelled run
+      // never persists a review/findings or flips back to 'done'.
+      if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
 
       const keptFindings = outcome.review.findings;
 
@@ -347,6 +371,12 @@ export class ReviewRunExecutor {
       const blockers = countBlockers(keptFindings, agent.ciFailOn);
 
       // ---- Observability: agent_runs + ONE run_traces document --------------
+      const outcomeCalls = outcome.calls ?? [];
+      const nChunks = outcome.chunks.length;
+      const measured = outcomeCalls.length === nChunks;
+      if (!measured) {
+        runLog.info(`Per-call timing unavailable (${outcomeCalls.length} call(s) for ${nChunks} chunk(s)); using an even split`);
+      }
       const trace: RunTrace = {
         config: {
           agent: agent.name,
@@ -365,13 +395,19 @@ export class ReviewRunExecutor {
           grounding,
         },
         prompt_assembly: outcome.assembly,
-        tool_calls: outcome.chunks.map((c) => ({
+        tool_calls: outcome.chunks.map((c, i) => ({
           tool: 'review_file',
           args: c.label,
           meta: outcome.mode,
-          ms: Math.round(durationMs / Math.max(outcome.chunks.length, 1)),
+          // Measured per call; even split only when the engine gave no matching call list.
+          ms: measured
+            ? Math.round(outcomeCalls[i]?.ms ?? 0)
+            : Math.round(durationMs / Math.max(nChunks, 1)),
         })),
         raw_output: outcome.raw,
+        model_calls: modelCallsTrace(outcomeCalls),
+        prompt_block_tokens: promptBlockTokens(outcome.assembly),
+        grounding_rejected: groundingRejectedTrace(outcome.dropped),
         memory_pulled: [],
         specs_read: projectCtx.docs.map((d) => d.path),
         ...(projectCtx.docs.length > 0 || projectCtx.skipped.length > 0
@@ -416,6 +452,10 @@ export class ReviewRunExecutor {
       const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
       await this.repo
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, skillBlocks, promptAssembled ? projectCtx : undefined, calls),
+        )
+        .catch(() => undefined);
+      await this.repo
         .completeAgentRun(runId, {
           status,
           durationMs: Date.now() - start,
@@ -426,10 +466,6 @@ export class ReviewRunExecutor {
           grounding: '0/0 passed',
           error: msg,
         })
-        .catch(() => undefined);
-      await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, skillBlocks, promptAssembled ? projectCtx : undefined),
-        )
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
@@ -572,6 +608,7 @@ export class ReviewRunExecutor {
     durationMs = 0,
     skillBlocks: string[] = [],
     projectCtx?: RunProjectContext,
+    calls: ModelCallUsage[] = [],
   ): RunTrace {
     const attached = projectCtx && (projectCtx.docs.length > 0 || projectCtx.skipped.length > 0);
     return {
@@ -593,6 +630,7 @@ export class ReviewRunExecutor {
       },
       tool_calls: [],
       raw_output: '',
+      model_calls: modelCallsTrace(calls),
       memory_pulled: [],
       specs_read: projectCtx ? projectCtx.docs.map((d) => d.path) : [],
       ...(projectCtx && attached ? { project_context: this.projectContextTrace(projectCtx) } : {}),

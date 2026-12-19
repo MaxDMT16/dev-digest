@@ -19,6 +19,10 @@ Folders are created when the first file lands, not in advance.
 
 ## Index
 
+### Design notes
+
+- [Multi-agent review](multi-agent-review.md): parallel multi-run lifecycle, 409 lock, derived status and reaper, location grouping, conflicts, totals, estimates, trace additions.
+
 ### Runbooks
 
 _None yet._

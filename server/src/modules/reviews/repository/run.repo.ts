@@ -1,7 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { RunSummary, RunTrace } from '@devdigest/shared';
+
+/** Reason stored on a run that was still 'running' when the server restarted. */
+export const REAPED_RUN_ERROR = 'Interrupted by a server restart';
 
 // ---- in-flight / history --------------------------------------------------
 
@@ -105,7 +108,10 @@ export async function cancelRunIfRunning(db: Db, runId: string): Promise<boolean
 export async function reapStaleRunningRuns(db: Db): Promise<number> {
   const rows = await db
     .update(t.agentRuns)
-    .set({ status: 'failed' })
+    .set({
+      status: 'failed',
+      error: sql`coalesce(${t.agentRuns.error}, ${REAPED_RUN_ERROR})`,
+    })
     .where(eq(t.agentRuns.status, 'running'))
     .returning({ id: t.agentRuns.id });
   return rows.length;
@@ -173,7 +179,8 @@ export async function completeAgentRun(
       blockers: values.blockers ?? null,
       error: values.error ?? null,
     })
-    .where(eq(t.agentRuns.id, runId));
+    // Never overwrite a terminal status (e.g. 'cancelled' set by the cancel route).
+    .where(and(eq(t.agentRuns.id, runId), eq(t.agentRuns.status, 'running')));
 }
 
 /** Persist the WHOLE run log as ONE document. PK = runId → agent_runs. */

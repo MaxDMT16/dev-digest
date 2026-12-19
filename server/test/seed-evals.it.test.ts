@@ -43,21 +43,32 @@ d('seed: eval cases + demo PR link', () => {
     const [p] = await db().select().from(t.pullRequests).where(eq(t.pullRequests.number, 482));
     return p!;
   }
+  async function perfId() {
+    const [a] = await db()
+      .select()
+      .from(t.agents)
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Performance Reviewer')));
+    return a!.id;
+  }
+  // The seed also holds a Performance Reviewer review/run (multi-agent demo); these helpers
+  // return the original single-agent seed rows (the ones that start unlinked).
   async function seedReview() {
     const pr = await pr482();
-    const [r] = await db()
+    const perf = await perfId();
+    const rows = await db()
       .select()
       .from(t.reviews)
       .where(and(eq(t.reviews.prId, pr.id), eq(t.reviews.kind, 'review'), eq(t.reviews.model, 'seed')));
-    return r!;
+    return rows.find((r) => r.agentId !== perf)!;
   }
   async function seedRun() {
     const pr = await pr482();
-    const [r] = await db()
+    const perf = await perfId();
+    const rows = await db()
       .select()
       .from(t.agentRuns)
       .where(and(eq(t.agentRuns.prId, pr.id), eq(t.agentRuns.provider, 'seed')));
-    return r!;
+    return rows.find((r) => r.agentId !== perf)!;
   }
 
   it('is idempotent and leaves skills, agents and conventions untouched', async () => {

@@ -67,4 +67,10 @@ export const s = {
     fontSize: 12.5,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
+  latestRun: {
+    fontSize: 12.5,
+    color: "var(--accent)",
+    textDecoration: "underline",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
 } as const;

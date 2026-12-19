@@ -57,11 +57,30 @@
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
       "specs": "Project context — attached specs (untrusted)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
+      "prDescription": "PR description (untrusted)",
+      "intent": "PR intent (derived)",
       "user": "User / diff (dynamic)",
+      "diffAndTask": "Diff + task (rest of user message)",
+      "estimate": "≈ {tokens} tok (est.)",
+      "estimateUnknown": "— tok (est.)",
       "copy": "Copy",
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",
       "noMatches": "No matches for “{q}”."
+    },
+    "modelCalls": {
+      "title": "Model calls",
+      "empty": "No model calls recorded.",
+      "model": "model",
+      "in": "in",
+      "out": "out",
+      "cost": "cost",
+      "time": "time"
+    },
+    "rejected": {
+      "title": "Rejected by grounding",
+      "empty": "Nothing was rejected.",
+      "unknown": "no location"
     },
     "tools": {
       "args": "args",

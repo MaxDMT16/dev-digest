@@ -42,7 +42,9 @@ Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
-`@devdigest/shared`.
+`@devdigest/shared`. `ReviewOutcome.calls` lists per-call usage
+(`ModelCallUsage`: label, model, tokens, `costUsd` or null, `ms`); each is also
+sent as `data.modelCall` on the per-chunk `result` event (`modelCallFromEvent`).
 
 ## Testing
 

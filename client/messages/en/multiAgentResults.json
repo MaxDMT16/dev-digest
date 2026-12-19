@@ -1,0 +1,63 @@
+{
+  "page": {
+    "breadcrumbRoot": "Multi-Agent Review",
+    "title": "Multi-Agent Review",
+    "subtitle": "this PR through every enabled agent in parallel",
+    "loading": "Loading multi-agent run",
+    "loadError": "Could not load this multi-agent run.",
+    "refreshError": "Could not refresh this multi-agent run. Showing the last loaded results.",
+    "retry": "Try again",
+    "notFoundTitle": "Multi-agent run not found",
+    "notFoundBody": "This run does not exist or was removed.",
+    "backToList": "Back to Multi-Agent Review"
+  },
+  "header": {
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "fanOut": "parallel fan-out",
+    "totalTime": "{duration} total",
+    "elapsedTime": "{duration} so far",
+    "prNumber": "#{number}"
+  },
+  "mode": {
+    "label": "View mode",
+    "columns": "Columns",
+    "tabs": "Tabs"
+  },
+  "status": {
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "column": {
+    "viewTrace": "View trace",
+    "viewTraceFor": "View trace of {agent}",
+    "findingsCount": "{count, plural, one {# finding} other {# findings}}",
+    "noFindings": "No findings",
+    "running": "Running. Findings appear when this agent finishes.",
+    "failedFallback": "This agent failed without an error message.",
+    "cancelled": "Cancelled before it finished.",
+    "dismissed": "Dismissed"
+  },
+  "tabs": {
+    "label": "Agents",
+    "learn": "Learn",
+    "learnHint": "coming with Memory",
+    "noSummary": "No summary."
+  },
+  "disagree": {
+    "title": "Where agents disagree",
+    "onlyConflicts": "Show only conflicts",
+    "empty": "No overlapping findings to compare.",
+    "allAgree": "Agents agree on every location",
+    "conflict": "Conflict",
+    "didNotFlag": "did not flag",
+    "failed": "failed — no verdict",
+    "cancelled": "cancelled — no verdict",
+    "running": "running",
+    "dismissed": "Dismissed",
+    "accepted": "Accepted",
+    "unknownAgent": "Unknown agent",
+    "suggestedFix": "Suggested fix"
+  }
+}

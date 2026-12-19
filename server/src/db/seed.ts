@@ -20,6 +20,15 @@ import {
 } from './seed-repo-intel.js';
 import { SEED_BRIEF } from './seed-brief.js';
 import { SEED_EVAL_CASES } from './seed-evals.js';
+import {
+  SEED_PERF_OFFSET_MS,
+  SEED_SECURITY_DURATION_MS,
+  SEED_PERF_RUN,
+  SEED_PERF_REVIEW,
+  SEED_PERF_FINDING,
+  securitySeedTrace,
+  performanceSeedTrace,
+} from './seed-multi-agent.js';
 import { PrBriefRecord } from '@devdigest/shared';
 import { INDEXER_VERSION } from '../modules/repo-intel/constants.js';
 
@@ -52,6 +61,9 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * Also seeds one stored PR brief (`pr_brief`) for PR #482 (./seed-brief.ts),
  * inserted outside `if (!pr)` with `onConflictDoNothing` on `pr_id`; its
  * `head_sha` is read from the PR row. Touches no other table.
+ * Also seeds one multi-agent run for PR #482 (./seed-multi-agent.ts): links the Security run
+ * to a `multi_agent_runs` row and adds a Performance Reviewer run, review, finding and traces
+ * for both runs, in one transaction, outside `if (!pr)`; skipped once the Security run is linked.
  * Also seeds ten curated eval cases for the Security Reviewer plus its
  * `eval_datasets` row (version 1) (./seed-evals.ts; select-before-insert by
  * `(agent_id, name)`), and links the seeded PR #482 review (`kind='review'`,
@@ -470,6 +482,92 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
         isNull(t.agentRuns.agentId),
       ),
     );
+
+  // ---- Multi-agent demo run for PR #482 (outside `if (!pr)`, after the Security link above).
+  // Idempotency key: the seeded Security run already has a multi_agent_run_id. Never overwrites rows. ----
+  const [perfAgent] = await db
+    .select()
+    .from(t.agents)
+    .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, 'Performance Reviewer')));
+  const [secRun] = await db
+    .select()
+    .from(t.agentRuns)
+    .where(
+      and(
+        eq(t.agentRuns.prId, pr!.id),
+        eq(t.agentRuns.provider, 'seed'),
+        eq(t.agentRuns.agentId, securityAgent.id),
+      ),
+    );
+  const [secReview] = await db
+    .select()
+    .from(t.reviews)
+    .where(
+      and(
+        eq(t.reviews.prId, pr!.id),
+        eq(t.reviews.kind, 'review'),
+        eq(t.reviews.model, 'seed'),
+        eq(t.reviews.agentId, securityAgent.id),
+      ),
+    );
+  if (!perfAgent) {
+    console.warn('seed: Performance Reviewer not found; skipping the multi-agent demo run');
+  } else if (secRun && secReview && !secRun.multiAgentRunId) {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(t.agentRuns)
+        .set({ durationMs: SEED_SECURITY_DURATION_MS })
+        .where(and(eq(t.agentRuns.id, secRun.id), isNull(t.agentRuns.durationMs)));
+      const earlier = new Date(secRun.ranAt.getTime() - SEED_PERF_OFFSET_MS);
+      const [multi] = await tx
+        .insert(t.multiAgentRuns)
+        .values({ workspaceId, prId: pr!.id, ranAt: earlier })
+        .returning();
+      await tx
+        .update(t.agentRuns)
+        .set({ multiAgentRunId: multi!.id })
+        .where(eq(t.agentRuns.id, secRun.id));
+      const [perfRun] = await tx
+        .insert(t.agentRuns)
+        .values({
+          workspaceId,
+          agentId: perfAgent.id,
+          prId: pr!.id,
+          status: 'done',
+          provider: 'seed',
+          model: 'seed',
+          ranAt: earlier,
+          ...SEED_PERF_RUN,
+          multiAgentRunId: multi!.id,
+        })
+        .returning();
+      // The review is created just BEFORE the Security review so the Security run stays the
+      // newest one on the PR (the runs list is ordered by review created_at; flow 04 opens it).
+      const [perfReview] = await tx
+        .insert(t.reviews)
+        .values({
+          workspaceId,
+          prId: pr!.id,
+          kind: 'review',
+          agentId: perfAgent.id,
+          runId: perfRun!.id,
+          verdict: SEED_PERF_REVIEW.verdict,
+          summary: SEED_PERF_REVIEW.summary,
+          score: SEED_PERF_REVIEW.score,
+          model: 'seed',
+          createdAt: new Date(secReview.createdAt.getTime() - SEED_PERF_OFFSET_MS),
+        })
+        .returning();
+      await tx.insert(t.findings).values({ reviewId: perfReview!.id, ...SEED_PERF_FINDING });
+      await tx
+        .insert(t.runTraces)
+        .values([
+          { runId: secRun.id, trace: securitySeedTrace(pr!.number) },
+          { runId: perfRun!.id, trace: performanceSeedTrace(pr!.number) },
+        ])
+        .onConflictDoNothing();
+    });
+  }
 
   // ---- demo skills (idempotent by name) + per-skill agent links ----
   const linkedAgentNames = new Set<string>();

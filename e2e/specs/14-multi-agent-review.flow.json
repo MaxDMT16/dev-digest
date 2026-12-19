@@ -1,0 +1,32 @@
+{
+  "name": "Multi-Agent Review: recent run opens the side-by-side results with the disagreement block",
+  "description": "From the sidebar Multi-Agent Review link, the /multi-agent page lists the seeded multi-agent run of PR #482 (Security + Performance Reviewers, server/src/db/seed-multi-agent.ts) under Recent multi-agent runs (AC-43). Opening it shows the header line, both agent columns with the seeded finding title (AC-44, AC-49), the Where agents disagree block with a did not flag cell and the Show only conflicts switch (AC-65, AC-68), then Tabs mode with a per-agent summary card (AC-54). Read-only: never clicks a Run button (no model call). No uppercase-CSS label assertions (the disagree heading is not asserted). Assumes a freshly-seeded DB; run via the hermetic stack (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["wait", "25000"], "label": "let the API global rate-limit window (120 req/min) reset after the earlier flows" },
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["wait", "--text", "Add rate limiting to public API endpoints"], "label": "shell and sidebar rendered" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Multi-Agent Review"], "label": "click the sidebar Multi-Agent Review link" },
+    { "cmd": ["wait", "--url", "/multi-agent"], "label": "navigate to the multi-agent route" },
+    { "cmd": ["wait", "--text", "Run a Multi-Agent Review"], "label": "page title renders" },
+    { "cmd": ["wait", "--text", "Recent multi-agent runs"], "label": "recent runs list renders" },
+    { "cmd": ["wait", "--text", "#482"], "label": "seeded run row for PR #482 renders" },
+    { "cmd": ["scroll", "down", "600"], "label": "scroll the recent runs list into the short viewport" },
+    { "cmd": ["find", "role", "link", "click", "--name", "#482"], "label": "open the recent run row" },
+    { "cmd": ["wait", "--url", "/multi-agent/"], "label": "navigate to the results route" },
+    { "cmd": ["wait", "--text", "parallel fan-out"], "label": "results header line renders" },
+    { "cmd": ["wait", "--text", "Security Reviewer"], "label": "Security Reviewer column renders" },
+    { "cmd": ["wait", "--text", "Performance Reviewer"], "label": "Performance Reviewer column renders" },
+    { "cmd": ["wait", "--text", "Hardcoded Stripe secret key in commit"], "label": "seeded finding title renders" },
+    { "cmd": ["wait", "--text", "did not flag"], "label": "conflict cell shows the agent that did not flag" },
+    { "cmd": ["wait", "--text", "Show only conflicts"], "label": "conflicts switch renders" },
+    { "cmd": ["scroll", "down", "800"], "label": "scroll the disagree block into the short viewport" },
+    { "cmd": ["find", "role", "switch", "click", "--name", "Show only conflicts"], "label": "turn on Show only conflicts" },
+    { "cmd": ["wait", "--text", "src/config.ts"], "label": "the conflict group stays visible" },
+    { "cmd": ["scroll", "up", "2000"], "label": "scroll back to the mode switch" },
+    { "cmd": ["find", "role", "radio", "click", "--name", "Tabs"], "label": "switch to Tabs mode" },
+    { "cmd": ["wait", "--text", "Agents"], "label": "agent tablist renders" },
+    { "cmd": ["find", "role", "tab", "click", "--name", "Performance Reviewer"], "label": "select the Performance Reviewer tab" },
+    { "cmd": ["wait", "--text", "No blocking performance problems"], "label": "agent summary card renders" }
+  ]
+}

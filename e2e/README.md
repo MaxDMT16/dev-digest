@@ -105,3 +105,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `11-pr-smart-diff` | PR #482 → Files changed → five role groups, findings counter, inline finding under `src/config.ts`, outside-the-diff block, Original order switch |
 | `12-pr-blast-radius` | PR #482 → Overview tab → seeded Blast radius block (changed symbols, caller `file:line`, endpoints, cron) |
 | `13-pr-brief` | PR #482 → Overview tab → stored PR Brief (summary, Review focus `src/config.ts:12`) → click opens Files changed with `stripeKey` |
+| `14-multi-agent-review` | sidebar Multi-Agent Review → Recent runs row (PR #482) → results: header, both agent columns, finding title, `did not flag`, Show only conflicts → Tabs mode summary card (no Run click) |

@@ -39,7 +39,8 @@ export function activeKeyFor(pathname: string): string {
   return "";
 }
 
-/** Where selecting repo `id` goes: stay on Project Context when already there, else its PR list. */
+/** Where selecting repo `id` goes: stay on Project Context or Multi-Agent Review (global) when already there, else its PR list. */
 export function repoSwitchTarget(pathname: string, id: string): string {
+  if (/^\/multi-agent(\/|$)/.test(pathname)) return "/multi-agent";
   return /^\/repos\/[^/]+\/context(\/|$)/.test(pathname) ? `/repos/${id}/context` : `/repos/${id}/pulls`;
 }

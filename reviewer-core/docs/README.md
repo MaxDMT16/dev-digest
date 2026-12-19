@@ -20,6 +20,10 @@ Folders are created when the first file lands, not in advance.
 
 ## Index
 
+### Design notes
+
+- [Review pipeline](pipeline.md): stages of `reviewPullRequest`, outcome fields, event stream, injectable clock, invariants.
+
 ### Runbooks
 
 _None yet._

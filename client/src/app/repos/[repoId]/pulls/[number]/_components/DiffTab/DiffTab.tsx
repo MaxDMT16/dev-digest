@@ -15,7 +15,7 @@ import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { hasCompletedReview, latestReviewFindings } from "@/lib/findings";
 import { notify } from "@/lib/toast";
 import type { PrFile, ReviewRecord, Severity } from "@devdigest/shared";
-import { FindingCard } from "../FindingCard";
+import { FindingCard } from "@/components/finding-card";
 import { SmartDiff, flaggedPaths } from "../SmartDiff";
 import { s } from "./styles";
 

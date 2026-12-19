@@ -142,5 +142,19 @@
       "close": "Close",
       "empty": "No findings to show."
     }
+  },
+  "picker": {
+    "heading": "Pick agents to run",
+    "clear": "Clear",
+    "run": "Run multi-agent review ({count})",
+    "tooMany": "Select at most 5 agents.",
+    "manage": "Manage agents…",
+    "configure": "Configure run with this PR…",
+    "empty": "No enabled agents yet.",
+    "createAgent": "Create or enable an agent",
+    "active": "A multi-agent run is already running on this PR.",
+    "openActive": "Open the active run",
+    "genericError": "Could not start the review. Try again.",
+    "latestRun": "Latest multi-agent run"
   }
 }

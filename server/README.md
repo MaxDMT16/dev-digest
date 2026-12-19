@@ -69,7 +69,7 @@ flowchart TB
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
-    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
+    reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)<br/>/pulls/:id/multi-agent-runs · /multi-agent-runs · /pulls/:id/agent-estimates"]
   end
   subgraph Intent["PR intent & smart diff"]
     intent["intent<br/>GET · POST /pulls/:id/intent"]
@@ -121,6 +121,24 @@ through `SecretsProvider` (`~/.devdigest/secrets.json`, mode `0600`, with
 Migrations are **not** applied on boot — run `pnpm db:migrate` (pgvector is
 enabled by migration `0000`). `pnpm db:seed` is idempotent demo data
 (`acme/payments-api`, PR #482, the five built-in agents — General, Security, Performance, Test Quality and API Contract Reviewer — and twelve demo skills, three of them enabled on the Security Reviewer).
+
+## Multi-agent review
+
+Routes (`modules/reviews/routes.ts`, service `multi-run-service.ts`; spec `specs/2026-12-19-multi-agent-review.md`):
+
+| Method | Path | Response |
+|---|---|---|
+| POST | `/pulls/:id/multi-agent-runs` body `{agent_ids}` (2 to 5) | `201 StartMultiAgentRunResponse`; 422 on count or ids, 404 unknown PR, 409 `multi_agent_run_active` with `details.active_multi_agent_run_id` |
+| GET | `/multi-agent-runs` | `MultiAgentRunList` (10 newest) |
+| GET | `/multi-agent-runs/:id` | `MultiAgentRunDetail` (agents, findings, location groups); 404 outside the workspace |
+| GET | `/pulls/:id/multi-agent-runs/latest` | `LatestMultiAgentRun` (`run` may be null) |
+| GET | `/pulls/:id/agent-estimates` | `AgentEstimates` (one entry per enabled agent) |
+
+The POST shares `REVIEW_START_RATE_LIMIT` with `POST /pulls/:id/review`. Agents run in parallel through `ReviewService.launchRuns`; the single-agent path stays sequential.
+
+Grouping: findings of different agent runs on the same normalized file with overlapping line ranges and `S = 0.8 * Jaccard(title tokens) + 0.2 * [same category] >= 0.35` form one location group (transitively, no model involved). The constants (`GROUP_TITLE_WEIGHT`, `GROUP_CATEGORY_WEIGHT`, `GROUP_SIMILARITY_THRESHOLD`, stop words) live in `modules/reviews/constants.ts`.
+
+Estimates: an agent's `last_run` is its latest `done` run with `source = 'local'` for this PR. CI-ingested runs (`source = 'ci'`) never feed an estimate, so a CI-only agent has `last_run: null`. Estimates read stored data only and never call a model.
 
 ## Skills
 

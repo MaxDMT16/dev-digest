@@ -2,7 +2,10 @@
 
 import React, { useCallback } from "react";
 import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
-import { RunReviewDropdown } from "../RunReviewDropdown";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useLatestMultiAgentRun } from "@/lib/hooks/multi-agent";
+import { RunReviewPicker } from "../RunReviewPicker";
 import { s } from "./styles";
 import type { PrDetail } from "@/lib/types";
 
@@ -28,6 +31,8 @@ export function PrDetailHeader({
   onRunStart,
   onRunsStarted,
 }: PrDetailHeaderProps) {
+  const t = useTranslations("prReview");
+  const latest = useLatestMultiAgentRun(prId).data?.run ?? null;
   // Publish this header's height on the parent so sticky children (Smart Diff
   // group headers) can stick right below it.
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -107,8 +112,13 @@ export function PrDetailHeader({
           >
             View on GitHub
           </Button>
+          {latest && (
+            <Link href={`/multi-agent/${latest.id}`} style={s.latestRun}>
+              {t("picker.latestRun")}
+            </Link>
+          )}
           {prId && (
-            <RunReviewDropdown
+            <RunReviewPicker
               prId={prId}
               warnMerged={pr.status === "merged" || pr.status === "closed"}
               onRunStart={handleRunStart}

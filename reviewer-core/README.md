@@ -41,7 +41,12 @@ extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
 Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
-`reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from
+`reduce`. Also pure helpers shared with the CI runner and the server:
+`scanSecrets` / `scanJsonSecrets` (credential scanner; returns line numbers or
+field paths and kinds, never the matched value; `prefix_only` mode skips the
+entropy rule), `parseUnifiedDiff` (the single shared diff parser) and
+`countBySeverity`. Memory items are fenced as untrusted (`<untrusted source="memory">`).
+Contracts (`Review`, `Finding`, `Verdict`, …) come from
 `@devdigest/shared`.
 
 ## Testing

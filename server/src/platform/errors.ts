@@ -52,3 +52,37 @@ export class ConfigError extends AppError {
     super('config_error', message, 500, details);
   }
 }
+
+/** The token cannot see the repository (401/403/404 on a repo-level read). */
+export class GitHubAccessError extends AppError {
+  constructor(message = 'GitHub token has no access to this repository', details?: unknown) {
+    super('github_no_access', message, 403, details);
+  }
+}
+
+export type GitHubWriteStep = 'branch' | 'commit' | 'pr';
+export type GitHubMissingPermission = 'contents' | 'pull_requests' | 'workflows';
+
+/** A GitHub write (branch / commit / PR) was refused for lack of a token permission. */
+export class GitHubPermissionError extends AppError {
+  constructor(
+    message: string,
+    details: { step: GitHubWriteStep; missing_permission: GitHubMissingPermission | null },
+  ) {
+    super('github_permission_denied', message, 403, details);
+  }
+}
+
+/** `createRef` failed because the branch already exists (never overwritten). */
+export class BranchExistsError extends AppError {
+  constructor(branch: string) {
+    super('branch_exists', `Branch ${branch} already exists`, 409, { branch });
+  }
+}
+
+/** An artifact download exceeded the byte cap and was aborted. */
+export class ArtifactTooLargeError extends AppError {
+  constructor(maxBytes: number) {
+    super('artifact_too_large', `Artifact exceeds ${maxBytes} bytes`, 422, { max_bytes: maxBytes });
+  }
+}

@@ -9,6 +9,10 @@ import type {
   Embedder,
   GitHubClient,
   PathPullRequest,
+  WorkflowRunInfo,
+  RunArtifactInfo,
+  RunJobInfo,
+  CreateBranchWithFilesInput,
   RepoRef,
   PrMeta,
   PrDetail,
@@ -34,6 +38,7 @@ import type {
   SecretKey,
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
+import { BranchExistsError, ArtifactTooLargeError } from '../platform/errors.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -131,7 +136,39 @@ export interface MockGitHubOptions {
   pathPulls?: PathPullRequest[] | Record<string, PathPullRequest[]>;
   /** Make listMergedPullsForPath reject with this error. */
   pathPullsError?: Error;
+  // ---- CI export fakes (SPEC-04) ----
+  /** PR states keyed by number for getPullRequestState (default: open, mergedAt null). */
+  pullStates?: Record<number, { state: 'open' | 'closed' | 'merged'; mergedAt: string | null }>;
+  repoInfo?: { id: number; fullName: string; defaultBranch: string };
+  /** Branches that already exist (createBranchWithFiles adds to it). */
+  branches?: string[];
+  /** Runs per workflow file name (`devdigest-review-x.yml`), or one list for every file. */
+  workflowRuns?: WorkflowRunInfo[] | Record<string, WorkflowRunInfo[]>;
+  /** Attempt payloads keyed `${runId}:${attempt}`. */
+  runAttempts?: Record<string, WorkflowRunInfo>;
+  /** Artifacts per run id. */
+  runArtifacts?: Record<number, RunArtifactInfo[]>;
+  /** Zip bytes per artifact id. */
+  artifactBytes?: Record<number, Uint8Array>;
+  /** Jobs keyed `${runId}:${attempt}`. */
+  runJobs?: Record<string, RunJobInfo[]>;
+  /** Make the named method reject (once per call, every call) with this error. */
+  errors?: Partial<Record<MockGitHubMethod, Error>>;
 }
+
+export type MockGitHubMethod =
+  | 'getPullRequestState'
+  | 'getRepoInfo'
+  | 'branchExists'
+  | 'createBranchWithFiles'
+  | 'openPullRequest'
+  | 'listWorkflowRuns'
+  | 'getWorkflowRunAttempt'
+  | 'listRunArtifacts'
+  | 'downloadArtifactZip'
+  | 'listRunAttemptJobs'
+  | 'getPullRequest'
+  | 'findOpenPr';
 
 export class MockGitHubClient implements GitHubClient {
   public posted: { n: number; review: GitHubReviewPayload }[] = [];
@@ -139,8 +176,96 @@ export class MockGitHubClient implements GitHubClient {
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
   public pathPullsCalls: { path: string; maxCommits: number }[] = [];
+  /** Every CI-port call in order (method name + args), for assertions like "zero GitHub calls". */
+  public calls: { method: MockGitHubMethod; args: unknown[] }[] = [];
+  public createdBranches: { repo: RepoRef; input: CreateBranchWithFilesInput; commitSha: string }[] = [];
+  private branches: Set<string>;
 
-  constructor(private opts: MockGitHubOptions = {}) {}
+  constructor(private opts: MockGitHubOptions = {}) {
+    this.branches = new Set(opts.branches ?? []);
+  }
+
+  private record(method: MockGitHubMethod, ...args: unknown[]): void {
+    this.calls.push({ method, args });
+    const err = this.opts.errors?.[method];
+    if (err) throw err;
+  }
+
+  async getPullRequestState(repo: RepoRef, n: number) {
+    this.record('getPullRequestState', repo, n);
+    const st = this.opts.pullStates?.[n] ?? { state: 'open' as const, mergedAt: null };
+    return { state: st.state, mergedAt: st.mergedAt, number: n };
+  }
+
+  async getRepoInfo(repo: RepoRef) {
+    this.record('getRepoInfo', repo);
+    return (
+      this.opts.repoInfo ?? {
+        id: 1,
+        fullName: `${repo.owner}/${repo.name}`,
+        defaultBranch: 'main',
+      }
+    );
+  }
+
+  async branchExists(repo: RepoRef, branch: string): Promise<boolean> {
+    this.record('branchExists', repo, branch);
+    return this.branches.has(branch);
+  }
+
+  async createBranchWithFiles(
+    repo: RepoRef,
+    input: CreateBranchWithFilesInput,
+  ): Promise<{ branch: string; commitSha: string }> {
+    this.record('createBranchWithFiles', repo, input);
+    if (this.branches.has(input.newBranch)) throw new BranchExistsError(input.newBranch);
+    this.branches.add(input.newBranch);
+    const commitSha = `mock-commit-${this.createdBranches.length + 1}`;
+    this.createdBranches.push({ repo, input, commitSha });
+    return { branch: input.newBranch, commitSha };
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    o: { createdFrom: Date; perPage: number },
+  ): Promise<WorkflowRunInfo[]> {
+    this.record('listWorkflowRuns', repo, workflowFile, o);
+    const r = this.opts.workflowRuns;
+    const list = !r ? [] : Array.isArray(r) ? r : (r[workflowFile] ?? []);
+    return list
+      .filter((x) => new Date(x.createdAt).getTime() >= o.createdFrom.getTime())
+      .slice(0, o.perPage);
+  }
+
+  async getWorkflowRunAttempt(repo: RepoRef, runId: number, attempt: number): Promise<WorkflowRunInfo> {
+    this.record('getWorkflowRunAttempt', repo, runId, attempt);
+    const hit = this.opts.runAttempts?.[`${runId}:${attempt}`];
+    if (hit) return hit;
+    const runs = this.opts.workflowRuns;
+    const all = !runs ? [] : Array.isArray(runs) ? runs : Object.values(runs).flat();
+    const base = all.find((x) => x.id === runId);
+    if (!base) throw Object.assign(new Error('Not Found'), { status: 404 });
+    return { ...base, runAttempt: attempt };
+  }
+
+  async listRunArtifacts(repo: RepoRef, runId: number): Promise<RunArtifactInfo[]> {
+    this.record('listRunArtifacts', repo, runId);
+    return this.opts.runArtifacts?.[runId] ?? [];
+  }
+
+  async downloadArtifactZip(repo: RepoRef, artifactId: number, maxBytes: number): Promise<Uint8Array> {
+    this.record('downloadArtifactZip', repo, artifactId, maxBytes);
+    const bytes = this.opts.artifactBytes?.[artifactId];
+    if (!bytes) throw Object.assign(new Error('Not Found'), { status: 404 });
+    if (bytes.byteLength > maxBytes) throw new ArtifactTooLargeError(maxBytes);
+    return bytes;
+  }
+
+  async listRunAttemptJobs(repo: RepoRef, runId: number, attempt: number): Promise<RunJobInfo[]> {
+    this.record('listRunAttemptJobs', repo, runId, attempt);
+    return this.opts.runJobs?.[`${runId}:${attempt}`] ?? [];
+  }
 
   async listMergedPullsForPath(
     _repo: RepoRef,
@@ -175,7 +300,8 @@ export class MockGitHubClient implements GitHubClient {
     );
   }
 
-  async getPullRequest(_repo: RepoRef, n: number): Promise<PrDetail> {
+  async getPullRequest(repo: RepoRef, n: number): Promise<PrDetail> {
+    this.record('getPullRequest', repo, n);
     const base: PrDetail = {
       number: n,
       title: 'Add rate limiting to public API endpoints',
@@ -234,9 +360,13 @@ export class MockGitHubClient implements GitHubClient {
     };
   }
 
-  async openPullRequest(_repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }> {
+  async openPullRequest(
+    repo: RepoRef,
+    payload: OpenPrPayload,
+  ): Promise<{ url: string; number: number }> {
+    this.record('openPullRequest', repo, payload);
     this.openedPrs.push(payload);
-    return { url: 'https://github.com/mock/mock/pull/1' };
+    return { url: 'https://github.com/mock/mock/pull/1', number: 1 };
   }
 
   async commitFiles(_repo: RepoRef, payload: CommitFilesPayload): Promise<{ branch: string }> {
@@ -244,7 +374,8 @@ export class MockGitHubClient implements GitHubClient {
     return { branch: payload.branch };
   }
 
-  async findOpenPr(_repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+  async findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null> {
+    this.record('findOpenPr', repo, branch);
     const pr = this.openedPrs.find((p) => p.head === branch);
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }

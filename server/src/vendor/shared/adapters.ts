@@ -148,6 +148,41 @@ export interface PathPullRequest {
   mergedAt: string | null;
 }
 
+/** A completed GitHub Actions workflow run (one attempt), in domain terms. */
+export interface WorkflowRunInfo {
+  id: number;
+  runAttempt: number;
+  headSha: string;
+  /** `owner/name` of the head repository; `null` when GitHub no longer knows it (deleted fork). Lets ingest skip fork-PR runs. */
+  headRepoFullName: string | null;
+  path: string;
+  htmlUrl: string;
+  /** GitHub run conclusion (`success`, `failure`, `skipped`, ...), `null` while unknown. */
+  conclusion: string | null;
+  prNumbers: number[];
+  createdAt: string;
+}
+
+export interface RunArtifactInfo {
+  id: number;
+  name: string;
+  sizeInBytes: number;
+  expired: boolean;
+}
+
+export interface RunJobInfo {
+  id: number;
+  name: string;
+  htmlUrl: string;
+}
+
+export interface CreateBranchWithFilesInput {
+  baseBranch: string;
+  newBranch: string;
+  message: string;
+  files: CommitFile[];
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -160,7 +195,7 @@ export interface GitHubClient {
     n: number,
     input: CreateReviewCommentInput,
   ): Promise<PrReviewComment>;
-  openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string }>;
+  openPullRequest(repo: RepoRef, payload: OpenPrPayload): Promise<{ url: string; number: number }>;
   /**
    * Commit `files` onto `branch` as ONE atomic commit (Git Data API: blobs →
    * tree → commit → ref). Creates the branch from `base` if missing, else
@@ -181,6 +216,36 @@ export interface GitHubClient {
   ): Promise<PathPullRequest[]>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
+
+  // ---- CI export (SPEC-04) ----
+  /** Lightweight PR state (merged = merged_at non-null; closed = closed and never merged). */
+  getPullRequestState(
+    repo: RepoRef,
+    n: number,
+  ): Promise<{ state: 'open' | 'closed' | 'merged'; mergedAt: string | null; number: number }>;
+  getRepoInfo(repo: RepoRef): Promise<{ id: number; fullName: string; defaultBranch: string }>;
+  /** 404 → false; any other error throws. */
+  branchExists(repo: RepoRef, branch: string): Promise<boolean>;
+  /**
+   * Commit `files` on top of `baseBranch` and create `newBranch` pointing at the commit.
+   * Create-only: never moves an existing ref (no updateRef, no force). An existing branch
+   * throws `BranchExistsError`.
+   */
+  createBranchWithFiles(
+    repo: RepoRef,
+    input: CreateBranchWithFilesInput,
+  ): Promise<{ branch: string; commitSha: string }>;
+  /** Completed `pull_request` runs of one workflow file created at or after `createdFrom`. */
+  listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    o: { createdFrom: Date; perPage: number },
+  ): Promise<WorkflowRunInfo[]>;
+  getWorkflowRunAttempt(repo: RepoRef, runId: number, attempt: number): Promise<WorkflowRunInfo>;
+  listRunArtifacts(repo: RepoRef, runId: number): Promise<RunArtifactInfo[]>;
+  /** Downloads an artifact zip; aborts (ArtifactTooLargeError) above `maxBytes`. */
+  downloadArtifactZip(repo: RepoRef, artifactId: number, maxBytes: number): Promise<Uint8Array>;
+  listRunAttemptJobs(repo: RepoRef, runId: number, attempt: number): Promise<RunJobInfo[]>;
 }
 
 // ---------- Git (simple-git, heavy) ----------

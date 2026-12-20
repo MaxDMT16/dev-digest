@@ -22,6 +22,19 @@ const config = { ...base, nodeEnv: 'production' as const, logLevel: 'silent' as 
 const GLOBAL_MAX = 120;
 const SYNC_MAX = 30;
 
+// The handler's first step is getContext() -> auth. Failing it immediately keeps
+// each /ci/sync call to a few ms; with a real (unreachable) DB in CI every call
+// hangs ~2.5 s, 30 calls outlast the 60 s window and the limiter resets.
+const failFastAuth = {
+  currentUser: async () => {
+    throw new Error('auth stubbed: fail fast');
+  },
+  currentWorkspace: async () => {
+    throw new Error('auth stubbed: fail fast');
+  },
+};
+const build = () => buildApp({ config, overrides: { auth: failFastAuth } });
+
 let app: FastifyInstance | undefined;
 afterEach(async () => {
   await app?.close();
@@ -36,7 +49,7 @@ const probe = (a: FastifyInstance) =>
 
 describe('POST /ci/sync rate limit isolation', () => {
   it('exhausting the /ci/sync budget does not consume the global per-IP budget', async () => {
-    app = await buildApp({ config });
+    app = await build();
 
     // Expected: /ci/sync keeps its own limit of 30/min -> 429 on the 31st call.
     const statuses: number[] = [];
@@ -55,13 +68,13 @@ describe('POST /ci/sync rate limit isolation', () => {
   });
 
   it('allows the 60 s auto-poll plus manual refreshes inside one minute', async () => {
-    app = await buildApp({ config });
+    app = await build();
     // Expected: one auto-poll tick plus 20 manual Refresh clicks stay under 30/min.
     for (let i = 0; i < 21; i++) expect((await sync(app)).statusCode).not.toBe(429);
   });
 
   it('a full /ci/sync lockout does not 429 an unrelated route', async () => {
-    app = await buildApp({ config });
+    app = await build();
     for (let i = 0; i < SYNC_MAX + 1; i++) await sync(app);
     // Expected: /ci/sync is locked out, other routes still answer.
     expect((await sync(app)).statusCode).toBe(429);

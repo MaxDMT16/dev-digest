@@ -5,9 +5,16 @@
     {
       "cmd": [
         "wait",
-        "30000"
+        "35000"
       ],
-      "label": "let the API global rate-limit window (120 req/min per IP, fixed window from the first request) reset: flows 01-13 alone already use ~120 requests in ~56s, so any flow after them is 429ed"
+      "label": "let the API global rate-limit window (120 req/min per IP, fixed window from the first request) reset: flows 01-13 alone already use ~120 requests, so any flow after them is 429ed (part 1 of 2)"
+    },
+    {
+      "cmd": [
+        "wait",
+        "35000"
+      ],
+      "label": "rate-limit reset, part 2 of 2: 70s in total is longer than the 60s window however fast flows 01-13 ran (CI: ~19s); a single wait would exceed the 60s step timeout"
     },
     {
       "cmd": [

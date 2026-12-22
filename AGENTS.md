@@ -68,6 +68,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 
 - Before working in a package, read its `INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.
 - When you finish a substantial task, run `/engineering-insights` to append lessons to the touched package's `INSIGHTS.md`. Do not skip this step.
+- After a multi-agent run the user runs `/agents-retro` (manual-only): it appends one row (tokens, cost, time, conflicts) to [docs/retros/ledger.md](docs/retros/ledger.md). Never edit that file by hand.
 
 ## Read when
 

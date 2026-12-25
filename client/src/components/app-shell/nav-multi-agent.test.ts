@@ -7,8 +7,8 @@ describe("Multi-Agent Review navigation (exception #5)", () => {
 
   it("adds one GLOBAL item and a g m shortcut with a unique g-key", () => {
     const global = NAV.find((g) => g.section === "GLOBAL");
-    expect(global?.items.map((i) => i.key)).toEqual(["multi-agent"]);
-    expect(global?.items[0]).toMatchObject({
+    expect(global?.items.map((i) => i.key)).toContain("multi-agent");
+    expect(global?.items.find((i) => i.key === "multi-agent")).toMatchObject({
       label: "Multi-Agent Review",
       icon: "Users",
       href: "/multi-agent",

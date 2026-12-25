@@ -24,8 +24,8 @@ describe("Skills Lab navigation", () => {
 
   it("CI Runs lives in a GLOBAL group, routes to /ci-runs with the g r shortcut (AC-83)", () => {
     const global = NAV.find((g) => g.section === "GLOBAL");
-    expect(global?.items.map((i) => i.key)).toEqual(["ci-runs"]);
-    expect(global?.items[0]).toMatchObject({ label: "CI Runs", href: "/ci-runs", gKey: "r", icon: "Workflow" });
+    expect(global?.items.map((i) => i.key)).toContain("ci-runs");
+    expect(global?.items.find((i) => i.key === "ci-runs")).toMatchObject({ label: "CI Runs", href: "/ci-runs", gKey: "r", icon: "Workflow" });
     expect(SHORTCUTS.some((s) => s.keys === "g r" && s.label === "Go to CI Runs")).toBe(true);
     expect(activeKeyFor("/ci-runs")).toBe("ci-runs");
   });

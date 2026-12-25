@@ -34,7 +34,7 @@ export async function fetchPrDiff(
 ): Promise<string> {
   const url = `${GITHUB_API_BASE}/repos/${ctx.owner}/${ctx.repo}/pulls/${ctx.prNumber}`;
   const res = await fetchImpl(url, {
-    headers: authHeaders(token, 'application/vnd.github.v3.diff'),
+    headers: authHeaders(token, 'application/vnd.github.diff'),
   });
   if (!res.ok) {
     throw new RunnerError(

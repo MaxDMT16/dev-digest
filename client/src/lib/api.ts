@@ -4,6 +4,15 @@
 
 import type {
   BlastRadius,
+  CiInstallInput,
+  CiInstallResult,
+  CiInstallationList,
+  CiPreview,
+  CiPreviewInput,
+  CiRunsQuery,
+  CiRunsResponse,
+  CiSyncInput,
+  CiSyncResult,
   EvalAgentSummary,
   EvalCase,
   EvalCaseCreateBody,
@@ -37,18 +46,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+/** Sends the request; network failures become `ApiError(status 0)`. Non-2xx responses become `ApiError`. */
+async function request(path: string, init: RequestInit | undefined, headers: Record<string, string>): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: {
-        // Only declare a JSON body when one is actually sent — otherwise a
-        // body-less POST/PUT (e.g. tour generate, refresh, reindex) trips
-        // Fastify's "Body cannot be empty when content-type is application/json".
-        ...(init?.body != null ? { "content-type": "application/json" } : {}),
-        ...(init?.headers ?? {}),
-      },
+      headers: { ...headers, ...(init?.headers ?? {}) },
     });
   } catch (e) {
     // network failure / API down → full-screen error candidate
@@ -76,9 +80,26 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     }
     throw new ApiError(message, res.status, code, details);
   }
+  return res;
+}
 
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init, {
+    // Only declare a JSON body when one is actually sent — otherwise a
+    // body-less POST/PUT (e.g. tour generate, refresh, reindex) trips
+    // Fastify's "Body cannot be empty when content-type is application/json".
+    ...(init?.body != null ? { "content-type": "application/json" } : {}),
+  });
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Same request and error parsing as `apiFetch`, but the success body is returned as a Blob (e.g. a zip). */
+export async function apiFetchBlob(path: string, init?: RequestInit): Promise<Blob> {
+  const res = await request(path, init, {
+    ...(init?.body != null ? { "content-type": "application/json" } : {}),
+  });
+  return res.blob();
 }
 
 export const api = {
@@ -100,6 +121,31 @@ export const api = {
   getPrBrief: (prId: string) => apiFetch<PrBriefResponse>(`/pulls/${prId}/brief`),
   /** POST /pulls/:id/brief — generates (and stores) a new brief; the only call that costs tokens. */
   generatePrBrief: (prId: string) => apiFetch<PrBriefResponse>(`/pulls/${prId}/brief`, { method: "POST" }),
+  /* ---- Export to CI (SPEC-04) ---- */
+  /** GET /agents/:id/ci/installations */
+  getCiInstallations: (agentId: string) => apiFetch<CiInstallationList>(`/agents/${agentId}/ci/installations`),
+  /** POST /agents/:id/ci/preview — read-only; never calls GitHub or a model. */
+  previewCi: (agentId: string, body: CiPreviewInput) =>
+    apiFetch<CiPreview>(`/agents/${agentId}/ci/preview`, { method: "POST", body: JSON.stringify(body) }),
+  /** POST /agents/:id/ci/install (201) — opens the PR. */
+  installCi: (agentId: string, body: CiInstallInput) =>
+    apiFetch<CiInstallResult>(`/agents/${agentId}/ci/install`, { method: "POST", body: JSON.stringify(body) }),
+  /** POST /agents/:id/ci/zip — the generated files as application/zip. */
+  downloadCiZip: (agentId: string, body: CiInstallInput) =>
+    apiFetchBlob(`/agents/${agentId}/ci/zip`, { method: "POST", body: JSON.stringify(body) }),
+  /** DELETE /ci/installations/:id (204) — removes the studio record only. */
+  deleteCiInstallation: (id: string) => apiFetch<void>(`/ci/installations/${id}`, { method: "DELETE" }),
+  /** GET /ci/runs?agent_id&limit */
+  getCiRuns: (query: CiRunsQuery = {}) => {
+    const qs = new URLSearchParams();
+    if (query.agent_id) qs.set("agent_id", query.agent_id);
+    if (query.limit) qs.set("limit", String(query.limit));
+    const suffix = qs.toString();
+    return apiFetch<CiRunsResponse>(`/ci/runs${suffix ? `?${suffix}` : ""}`);
+  },
+  /** POST /ci/sync — checks GitHub for new CI runs; `force` skips the 60 s interval. */
+  syncCi: (body: CiSyncInput = {}) =>
+    apiFetch<CiSyncResult>("/ci/sync", { method: "POST", body: JSON.stringify(body) }),
   /* ---- Eval pipeline (SPEC-03) ---- */
   /** GET /agents/:id/eval-cases */
   listEvalCases: (agentId: string) => apiFetch<EvalCaseList>(`/agents/${agentId}/eval-cases`),

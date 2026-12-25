@@ -1,0 +1,304 @@
+{
+  "name": "CI Runs page lists seeded CI results and the Security Reviewer CI tab opens the Export to CI wizard",
+  "description": "Loads the app root, clicks the sidebar 'CI Runs' nav entry (a real <a>, AC-83), and confirms the seeded runs of acme/payments-api PR #482 (server/src/db/seed-ci.ts): attempt 1 'gate failed', the later 'succeeded' run with an unknown cost (AC-82, never $0.00), and the 'credential' no-result notice (AC-113). Then opens the Security Reviewer agent, its CI tab (button name 'CI', exact), sees 'Active in 1 repo' and the up-to-date hint, opens the Add to CI wizard (AC-4, AC-6), selects acme/payments-api (already installed, so the update hint shows) and continues to the Preview step, which lists the per-agent workflow path .github/workflows/devdigest-review-security-reviewer.yml (AC-10, AC-99) read from the real agent-runner/dist bundle. The Install step is never reached (no PR, no zip, no GitHub call, no model call): Back + Cancel leave without creating anything. Assumes a freshly seeded DB and the built runner bundle (the hermetic stack builds agent-runner/dist); keep the text in step with client/messages/en/ci.json and the seed. wait --text before every click; short CI viewport safe (only above-the-fold controls are clicked).",
+  "steps": [
+    {
+      "cmd": [
+        "wait",
+        "35000"
+      ],
+      "label": "let the API global rate-limit window (120 req/min per IP, fixed window from the first request) reset: flows 01-13 alone already use ~120 requests, so any flow after them is 429ed (part 1 of 2)"
+    },
+    {
+      "cmd": [
+        "wait",
+        "35000"
+      ],
+      "label": "rate-limit reset, part 2 of 2: 70s in total is longer than the 60s window however fast flows 01-13 ran (CI: ~19s); a single wait would exceed the 60s step timeout"
+    },
+    {
+      "cmd": [
+        "open",
+        "{BASE}/"
+      ],
+      "label": "load the app root"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--load",
+        "networkidle"
+      ],
+      "label": "initial data fetch settles"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "CI Runs"
+      ],
+      "label": "sidebar CI Runs entry is present"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "link",
+        "click",
+        "--name",
+        "CI Runs"
+      ],
+      "label": "click the sidebar CI Runs nav entry"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--url",
+        "/ci-runs"
+      ],
+      "label": "ci-runs route reached"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--load",
+        "networkidle"
+      ],
+      "label": "CI runs fetch settles"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "acme/payments-api"
+      ],
+      "label": "seeded repository renders"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "PR #482"
+      ],
+      "label": "seeded pull request renders"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "gate failed"
+      ],
+      "label": "attempt 1 shows the gate failed outcome"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "succeeded"
+      ],
+      "label": "the later attempt shows succeeded"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "unknown"
+      ],
+      "label": "the run without a cost shows unknown, not $0.00"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "The result contained a credential and was discarded."
+      ],
+      "label": "the credential notice renders its reason"
+    },
+    {
+      "cmd": [
+        "open",
+        "{BASE}/agents"
+      ],
+      "label": "load the agents page"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Security Reviewer"
+      ],
+      "label": "seeded agent card is visible"
+    },
+    {
+      "cmd": [
+        "find",
+        "text",
+        "Security Reviewer",
+        "click"
+      ],
+      "label": "open the Security Reviewer editor"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--url",
+        "/agents/"
+      ],
+      "label": "navigate to the agent editor route"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Configuration"
+      ],
+      "label": "agent Config tab renders"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "button",
+        "click",
+        "--name",
+        "CI",
+        "--exact"
+      ],
+      "label": "switch to the agent CI tab"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--url",
+        "tab=ci"
+      ],
+      "label": "ci tab is active in the URL"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Active in 1 repo"
+      ],
+      "label": "seeded installation counts as active"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Every installation is up to date."
+      ],
+      "label": "seeded installation is not outdated"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Add to CI"
+      ],
+      "label": "Add to CI button is present"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "button",
+        "click",
+        "--name",
+        "Add to CI"
+      ],
+      "label": "open the Export to CI wizard"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Export to CI"
+      ],
+      "label": "wizard title renders"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "GitHub Actions"
+      ],
+      "label": "GitHub Actions target card renders"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Run Security Reviewer automatically on pull requests"
+      ],
+      "label": "wizard subtitle names the agent"
+    },
+    {
+      "cmd": [
+        "select",
+        "select",
+        "acme/payments-api",
+        "--by",
+        "label"
+      ],
+      "label": "select the target repository"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Installed: continuing updates the existing installation."
+      ],
+      "label": "update hint shows for the installed repo"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "button",
+        "click",
+        "--name",
+        "Continue"
+      ],
+      "label": "continue to the Preview step"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        ".github/workflows/devdigest-review-security-reviewer.yml"
+      ],
+      "label": "per-agent workflow path is listed"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "button",
+        "click",
+        "--name",
+        "Back"
+      ],
+      "label": "go back to the Target step"
+    },
+    {
+      "cmd": [
+        "wait",
+        "--text",
+        "Cancel"
+      ],
+      "label": "Cancel button is present on the first step"
+    },
+    {
+      "cmd": [
+        "find",
+        "role",
+        "button",
+        "click",
+        "--name",
+        "Cancel"
+      ],
+      "label": "dismiss the wizard without installing"
+    }
+  ]
+}

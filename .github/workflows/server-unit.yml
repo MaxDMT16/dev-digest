@@ -19,14 +19,20 @@ on:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'agent-runner/src/version.ts'
+      - 'agent-runner/package.json'
       - 'client/src/vendor/shared/contracts/eval.ts'
+      - 'client/src/vendor/shared/contracts/ci.ts'
       - 'client/src/vendor/shared/index.ts'
       - '.github/workflows/server-unit.yml'
   pull_request:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'agent-runner/src/version.ts'
+      - 'agent-runner/package.json'
       - 'client/src/vendor/shared/contracts/eval.ts'
+      - 'client/src/vendor/shared/contracts/ci.ts'
       - 'client/src/vendor/shared/index.ts'
       - '.github/workflows/server-unit.yml'
 

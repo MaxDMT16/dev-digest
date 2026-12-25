@@ -22,6 +22,14 @@ describe("Skills Lab navigation", () => {
     expect(activeKeyFor("/eval/abc?days=7")).toBe("eval");
   });
 
+  it("CI Runs lives in a GLOBAL group, routes to /ci-runs with the g r shortcut (AC-83)", () => {
+    const global = NAV.find((g) => g.section === "GLOBAL");
+    expect(global?.items.map((i) => i.key)).toEqual(["ci-runs"]);
+    expect(global?.items[0]).toMatchObject({ label: "CI Runs", href: "/ci-runs", gKey: "r", icon: "Workflow" });
+    expect(SHORTCUTS.some((s) => s.keys === "g r" && s.label === "Go to CI Runs")).toBe(true);
+    expect(activeKeyFor("/ci-runs")).toBe("ci-runs");
+  });
+
   it("every g-key is unique", () => {
     const keys = items.map((i) => i.gKey).filter(Boolean);
     expect(new Set(keys).size).toBe(keys.length);

@@ -15,16 +15,8 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-/** kebab-case slug that satisfies `SkillName`, or the fallback. */
-export function slugify(input: string, fallback = 'imported-skill'): string {
-  const slug = input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64)
-    .replace(/-+$/g, '');
-  return /^[a-z0-9][a-z0-9-]{1,63}$/.test(slug) ? slug : fallback;
-}
+// Moved to platform/slug.ts (shared with CI export); re-exported for existing callers.
+export { slugify } from '../../platform/slug.js';
 
 /** `</skill` (any case) must not be able to close our block early. */
 function escapeClose(text: string): string {

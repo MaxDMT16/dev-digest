@@ -38,6 +38,7 @@ export const NAV: NavGroup[] = [
   {
     section: "GLOBAL",
     items: [
+      { key: "ci-runs", label: "CI Runs", icon: "Workflow", href: "/ci-runs", gKey: "r" },
       { key: "multi-agent", label: "Multi-Agent Review", icon: "Users", href: "/multi-agent", gKey: "m" },
     ],
   },
@@ -72,6 +73,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { keys: "g c", label: "Go to Conventions", group: "Navigation" },
   { keys: "g x", label: "Go to Project Context", group: "Navigation" },
   { keys: "g e", label: "Go to Eval Dashboard", group: "Navigation" },
+  { keys: "g r", label: "Go to CI Runs", group: "Navigation" },
   { keys: "g m", label: "Go to Multi-Agent Review", group: "Navigation" },
   { keys: "j / k", label: "Next / previous finding", group: "Findings" },
   { keys: "a", label: "Accept finding", group: "Findings" },

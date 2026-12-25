@@ -208,6 +208,20 @@ foreign agent is a 404 with no model call.
 Each case is one uncached, no-retry model call (`Container.llmForEval`) with a 120 s limit; runs left
 `running` by a dead process are marked `failed` (`server_restart`) at boot.
 
+## Export to CI
+
+`modules/ci-export` and `modules/ci-runs` (spec [specs/2026-12-19-export-to-ci.md](specs/2026-12-19-export-to-ci.md)) export an agent as a GitHub Actions workflow and mirror its runs. The runner is served from the git-ignored bundle `agent-runner/dist` (build it with `cd ../agent-runner && pnpm build`; `dev.sh`/`e2e.sh` do it; dir override `AGENT_RUNNER_DIST_DIR`). Without it the export routes answer 503 `ci_runner_bundle_missing`.
+
+| Route | Notes |
+|-------|-------|
+| `GET /agents/:id/ci/installations` | installations of the agent |
+| `POST /agents/:id/ci/preview` | files that would be exported |
+| `POST /agents/:id/ci/install` | commit the files to the repo through GitHub |
+| `POST /agents/:id/ci/zip` | the same files as a zip |
+| `DELETE /ci/installations/:id` | remove an installation |
+| `POST /ci/sync` | pull CI run results from GitHub into the runs list |
+| `GET /ci/runs` | mirrored CI runs |
+
 ## PR Brief
 
 `modules/brief` serves `GET|POST /pulls/:id/brief` (`PrBriefResponse` = `{ brief, stale }`). `GET`

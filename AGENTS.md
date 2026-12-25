@@ -5,7 +5,7 @@ This file is a map. Per-package rules live in `<package>/CLAUDE.md` and load aut
 
 ## Layout
 
-**Not a workspace.** There is no root `package.json`: five standalone packages, each with its own deps and lockfile. Always `cd` into a package before running commands. Node ≥ 22; Docker for Postgres only.
+**Not a workspace.** There is no root `package.json`: six standalone packages, each with its own deps and lockfile. Always `cd` into a package before running commands. Node ≥ 22; Docker for Postgres only.
 
 | Dir | Package | What | Pkg mgr |
 |-----|---------|------|---------|
@@ -13,6 +13,7 @@ This file is a map. Per-package rules live in `<package>/CLAUDE.md` and load aut
 | `client/` | `@devdigest/web` :3000 | Next.js 15 studio UI | pnpm |
 | `reviewer-core/` | `@devdigest/reviewer-core` | Pure review engine (diff → prompt → LLM → findings) | npm |
 | `e2e/` | `@devdigest/e2e` | Deterministic browser flows (no LLM) | npm |
+| `agent-runner/` | `@devdigest/agent-runner` | Bundled CI runner exported to GitHub Actions (`@vercel/ncc`); bundle built by `dev.sh`/`e2e.sh`, not committed | pnpm |
 | `mcp/` | `@devdigest/mcp` | Local stdio MCP server; thin client of the API (`.mcp.json`, built by `dev.sh`) | npm |
 
 Each package has the same doc set: `README.md`, `docs/`, `specs/`, `INSIGHTS.md` (`e2e/specs/` holds test flows).
@@ -36,6 +37,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 - Code is shared via **tsconfig path aliases**, not published modules: `@devdigest/reviewer-core` → `../reviewer-core/src`; `@devdigest/shared` → `<pkg>/src/vendor/shared`; `@devdigest/ui` → `client/src/vendor/ui`.
 - A change in `reviewer-core/` also affects `server` (it type-checks against that source): run server typecheck + unit tests too.
 - `server/src/vendor/shared` and `client/src/vendor/shared` are **separate copies that already differ**. When changing a shared Zod contract, edit the copy the package imports and check the other.
+- CI export serves the runner bundle: run `cd agent-runner && pnpm build` (else 503 `ci_runner_bundle_missing`); rebuild after `reviewer-core/` or `server/src/vendor/shared` changes.
 - CI is path-filtered per package (`.github/workflows/*.yml`); when adding a cross-package import, update the `paths:` filters.
 - Conventional Commits (`feat(reviews): …`, `fix(dev): …`).
 - **Never open a PR in the main repo** (`ai-agentic-engineering-neo/dev-digest`, remote `upstream`). Work only through the fork `MaxDMT16/dev-digest` (remote `origin`): push there and always pass `--repo MaxDMT16/dev-digest` to `gh pr create` (plain `gh pr create` targets the parent repo).
@@ -68,6 +70,7 @@ Package-level run/test/typecheck commands are in each `<package>/CLAUDE.md`.
 
 - Before working in a package, read its `INSIGHTS.md` and treat it as high-confidence guidance unless told otherwise.
 - When you finish a substantial task, run `/engineering-insights` to append lessons to the touched package's `INSIGHTS.md`. Do not skip this step.
+- After a multi-agent run the user runs `/agents-retro` (manual-only): it appends one row (tokens, cost, time, conflicts) to [docs/retros/ledger.md](docs/retros/ledger.md). Never edit that file by hand.
 
 ## Read when
 

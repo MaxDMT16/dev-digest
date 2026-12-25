@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ProjectContextTrace } from './project-context.js';
+import { CiTraceInfo } from './ci.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -124,6 +125,7 @@ export const RunTrace = z.object({
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
   project_context: ProjectContextTrace.nullish(),
+  ci: CiTraceInfo.nullish(),
   // nullish: documents written before multi-agent review lack these.
   prompt_block_tokens: PromptBlockTokens.nullish(),
   model_calls: z.array(ModelCallTrace).nullish(),

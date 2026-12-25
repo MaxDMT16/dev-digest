@@ -63,3 +63,20 @@ export {
 // The single OpenAI-compatible structured provider (OpenRouter), shared by the
 // CI runner and the server's openrouter path. Owns session grouping + guards.
 export { OpenRouterProvider, type OpenRouterProviderOptions } from './llm/openrouter.js';
+
+// Secret scanning (pure; never returns matched values).
+export {
+  scanSecrets,
+  scanJsonSecrets,
+  ENTROPY_THRESHOLD,
+  type SecretMatch,
+  type SecretMatchKind,
+  type SecretScanMode,
+  type JsonSecretMatch,
+} from './secrets/scan.js';
+
+// Single shared unified-diff parser (server + CI runner).
+export { parseUnifiedDiff } from './diff/parse-unified-diff.js';
+
+// Severity histogram of findings.
+export { countBySeverity } from './output/severity-counts.js';

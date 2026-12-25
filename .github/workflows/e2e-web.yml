@@ -15,12 +15,16 @@ on:
       - 'client/**'
       - 'server/**'
       - 'e2e/**'
+      - 'agent-runner/**'
+      - 'reviewer-core/**'
       - '.github/workflows/e2e-web.yml'
   pull_request:
     paths:
       - 'client/**'
       - 'server/**'
       - 'e2e/**'
+      - 'agent-runner/**'
+      - 'reviewer-core/**'
       - '.github/workflows/e2e-web.yml'
 
 permissions:
@@ -78,6 +82,14 @@ jobs:
       - name: Install reviewer-core deps
         working-directory: reviewer-core
         run: npm ci
+
+      # The API serves the CI-export runner from agent-runner/dist (git-ignored,
+      # built here). Without it /agents/:id/ci/* answers 503 ci_runner_bundle_missing.
+      - name: Build agent-runner bundle
+        working-directory: agent-runner
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
 
       - name: Start API (:3001)
         working-directory: server

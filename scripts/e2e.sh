@@ -117,6 +117,14 @@ install_if_needed client
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# agent-runner bundle: served by the API for the CI export (flow 14). Frozen
+# install so the script never rewrites agent-runner/pnpm-lock.yaml.
+if [ ! -d agent-runner/node_modules ]; then
+  log "installing deps in agent-runner"
+  (cd agent-runner && pnpm install --frozen-lockfile)
+fi
+log "building agent-runner bundle"
+(cd agent-runner && pnpm build) || { echo "agent-runner build failed: the CI export would return 503 ci_runner_bundle_missing" >&2; exit 1; }
 
 # --- migrate + seed the ISOLATED db ------------------------------------------
 # Hard guard: never let migrate/seed run against anything but the isolated port.

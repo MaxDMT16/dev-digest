@@ -1,77 +1,91 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { describe, it, expect, afterEach } from 'vitest';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { loadManifest, findManifestPath, loadAgentManifest } from './manifest.js';
+import { loadManifest, loadAgentManifest, manifestPathFor } from './manifest.js';
 import { RunnerError } from './errors.js';
+import { makeWorkspace, manifestYaml, type Workspace } from './testing.js';
 
-const VALID_MANIFEST_YAML = `
+/** Pinned v1 manifest (AC-133): written as the studio produced it for schema_version 1. Never edit. */
+const PINNED_V1_MANIFEST = `schema_version: 1
 name: "Security Reviewer"
+slug: "security-reviewer"
 provider: "openrouter"
 model: "deepseek/deepseek-v4-flash"
 system_prompt: "Review this PR for security issues."
-skills: ["security-basics"]
 strategy: "auto"
 ci_fail_on: "critical"
+manifest_version: 3
+skills:
+  - slug: "security-basics"
+    version: 2
 `;
 
-describe('manifest loading + validation (AC-20)', () => {
-  let dir: string;
+describe('manifest loading + validation (AC-54, AC-130, AC-133)', () => {
+  let ws: Workspace;
+  afterEach(() => ws.cleanup());
 
-  beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'devdigest-runner-manifest-'));
-    mkdirSync(path.join(dir, 'agents'), { recursive: true });
+  it('AC-133: a pinned schema_version 1 manifest keeps parsing', () => {
+    ws = makeWorkspace({ manifest: PINNED_V1_MANIFEST });
+    const m = loadManifest(ws.dir, 'security-reviewer');
+    expect(m.schema_version).toBe(1);
+    expect(m.skills).toEqual([{ slug: 'security-basics', version: 2 }]);
+    expect(m.ci_fail_on).toBe('critical');
+    expect(m.manifest_version).toBe(3);
   });
 
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+  it('AC-130: with two manifests present only DEVDIGEST_AGENT\'s own is read', () => {
+    ws = makeWorkspace();
+    writeFileSync(path.join(ws.dir, 'agents', 'other-agent.yaml'), 'this: [is not a valid manifest');
+    const reads: string[] = [];
+    const m = loadManifest(ws.dir, 'security-reviewer', {
+      readFile: ((p: string, enc: string) => {
+        reads.push(p);
+        return readFileSync(p, enc as BufferEncoding);
+      }) as never,
+    });
+    expect(m.slug).toBe('security-reviewer');
+    expect(reads).toEqual([path.join(ws.dir, 'agents', 'security-reviewer.yaml')]);
   });
 
-  it('loads and validates a well-formed manifest against the AgentManifest schema', () => {
-    writeFileSync(path.join(dir, 'agents', 'security-reviewer.yaml'), VALID_MANIFEST_YAML);
+  it.each(['../x', '../../etc/passwd', 'a/b', 'UPPER', '', '-lead', 'a.yaml'])(
+    'AC-130: slug %j is rejected before any file access',
+    (slug) => {
+      ws = makeWorkspace();
+      expect(() => manifestPathFor(ws.dir, slug)).toThrow(RunnerError);
+      expect(() => loadManifest(ws.dir, slug)).toThrow(/DEVDIGEST_AGENT/);
+    },
+  );
 
-    const manifest = loadManifest(dir);
-
-    expect(manifest.name).toBe('Security Reviewer');
-    expect(manifest.model).toBe('deepseek/deepseek-v4-flash');
-    expect(manifest.skills).toEqual(['security-basics']);
-    expect(manifest.ci_fail_on).toBe('critical');
+  it('a missing DEVDIGEST_AGENT is a hard failure', () => {
+    ws = makeWorkspace();
+    expect(() => loadManifest(ws.dir, undefined)).toThrow(/DEVDIGEST_AGENT/);
   });
 
-  it('fails clearly when the manifest fails schema validation (bad ci_fail_on)', () => {
-    writeFileSync(
-      path.join(dir, 'agents', 'bad.yaml'),
-      `
-name: "Bad Agent"
-model: "gpt-4.1"
-system_prompt: "review"
-ci_fail_on: "sometimes"
-`,
-    );
-
-    expect(() => loadManifest(dir)).toThrow(RunnerError);
-    expect(() => loadManifest(dir)).toThrow(/failed validation/i);
+  it('AC-54: a manifest failing schema validation is a clear error', () => {
+    ws = makeWorkspace({ manifest: manifestYaml({ ci_fail_on: 'sometimes' }) });
+    expect(() => loadManifest(ws.dir, 'security-reviewer')).toThrow(/failed validation/i);
   });
 
-  it('fails clearly when the manifest is missing required fields', () => {
-    writeFileSync(path.join(dir, 'agents', 'incomplete.yaml'), 'name: "No model or prompt"\n');
-    expect(() => loadManifest(dir)).toThrow(RunnerError);
+  it('rejects unknown keys (strict contract) and missing fields', () => {
+    ws = makeWorkspace({ manifest: manifestYaml({ surprise: true }) });
+    expect(() => loadManifest(ws.dir, 'security-reviewer')).toThrow(RunnerError);
+    writeFileSync(path.join(ws.dir, 'agents', 'security-reviewer.yaml'), 'name: "No model"\n');
+    expect(() => loadManifest(ws.dir, 'security-reviewer')).toThrow(RunnerError);
   });
 
-  it('fails clearly when no manifest file exists', () => {
-    rmSync(path.join(dir, 'agents', ), { recursive: true, force: true });
-    expect(() => findManifestPath(dir)).toThrow(/not found/i);
+  it('a manifest whose own slug differs from DEVDIGEST_AGENT is rejected', () => {
+    ws = makeWorkspace({ manifest: manifestYaml({ slug: 'someone-else' }) });
+    expect(() => loadManifest(ws.dir, 'security-reviewer')).toThrow(/does not match/);
   });
 
-  it('fails clearly when more than one manifest file exists', () => {
-    writeFileSync(path.join(dir, 'agents', 'a.yaml'), VALID_MANIFEST_YAML);
-    writeFileSync(path.join(dir, 'agents', 'b.yaml'), VALID_MANIFEST_YAML);
-    expect(() => findManifestPath(dir)).toThrow(/exactly one/i);
+  it('AC-40: reads only from the given checkout dir; a missing file fails clearly', () => {
+    ws = makeWorkspace({ manifest: null });
+    expect(() => loadManifest(ws.dir, 'security-reviewer')).toThrow(/Cannot read agent manifest/);
   });
 
   it('fails clearly on malformed YAML', () => {
-    writeFileSync(path.join(dir, 'agents', 'broken.yaml'), 'name: "unterminated\n  bad: [1, 2\n');
-    const manifestPath = path.join(dir, 'agents', 'broken.yaml');
-    expect(() => loadAgentManifest(manifestPath)).toThrow(RunnerError);
+    ws = makeWorkspace({ manifest: 'name: "unterminated\n  bad: [1, 2\n' });
+    expect(() => loadAgentManifest(path.join(ws.dir, 'agents', 'security-reviewer.yaml'))).toThrow(RunnerError);
+    rmSync(ws.dir, { recursive: true, force: true });
   });
 });

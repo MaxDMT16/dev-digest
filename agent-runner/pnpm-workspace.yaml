@@ -1,0 +1,6 @@
+# pnpm 11 refuses to install (ERR_PNPM_IGNORED_BUILDS) when a dependency has a build
+# script that is neither allowed nor denied. esbuild (a vitest dependency) ships its
+# binary as a platform package and needs no postinstall here. Deny it explicitly,
+# which is what pnpm 10 did implicitly (same as server/ and client/).
+allowBuilds:
+  esbuild: false

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq, and, isNull, asc } from 'drizzle-orm';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
@@ -20,6 +20,16 @@ import {
 } from './seed-repo-intel.js';
 import { SEED_BRIEF } from './seed-brief.js';
 import { SEED_EVAL_CASES } from './seed-evals.js';
+import {
+  SEED_CI_ACCEPTED,
+  SEED_CI_HEAD_SHA,
+  SEED_CI_INSTALLATION,
+  SEED_CI_NOTICES,
+  SEED_CI_PR_NUMBER,
+  buildSeedInstalledConfig,
+  ciSnapshotStale,
+  seedCiTrace,
+} from './seed-ci.js';
 import { PrBriefRecord } from '@devdigest/shared';
 import { INDEXER_VERSION } from '../modules/repo-intel/constants.js';
 
@@ -60,6 +70,15 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * `if (!pr)`, so an EXISTING dev DB needs `pnpm db:seed` to get the link and
  * the cases. Real reviews/runs are never touched; skills, agents and
  * conventions rows are not changed by this step.
+ * Also seeds the CI demo (./seed-ci.ts) for `acme/payments-api`: one active zip
+ * installation of the Security Reviewer (github_repo_id 1001), two accepted CI
+ * runs on PR #482 (attempt 1 gate_failed with 2 CRITICAL findings and $0.03,
+ * attempt 2 succeeded with unknown cost; each with an `agent_runs` row of source
+ * 'ci', `pr_id` null, plus its trace) and two notices (`credential`, `no_artifact`
+ * with conclusion `failure`). Runs outside `if (!pr)`, after the agents loop;
+ * idempotent: the installation is select-before-insert on `(workspace, repo,
+ * agent)` and each run on its unique `(repo, github run id, attempt)`. Never
+ * touches skills. Existing dev DBs need `pnpm db:seed` to get it.
  * Later milestones populate the remaining tables (memory, eval, …) once
  * their features are built — they start empty here.
  */
@@ -530,6 +549,173 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
         })
         .onConflictDoNothing();
     }
+  }
+
+  // ---- CI demo: Security Reviewer export on PR #482 (outside `if (!pr)`; idempotent) ----
+  let [ciInstall] = await db
+    .select()
+    .from(t.ciInstallations)
+    .where(
+      and(
+        eq(t.ciInstallations.workspaceId, workspaceId),
+        eq(t.ciInstallations.repoId, repoId),
+        eq(t.ciInstallations.agentId, securityAgent.id),
+      ),
+    );
+  // Same rule as the export: enabled on the link AND globally, in `agent_skills.order`.
+  const ciSkillRows = await db
+    .select({ skill: t.skills })
+    .from(t.agentSkills)
+    .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
+    .where(
+      and(
+        eq(t.agentSkills.agentId, securityAgent.id),
+        eq(t.agentSkills.enabled, true),
+        eq(t.skills.enabled, true),
+      ),
+    )
+    .orderBy(asc(t.agentSkills.order));
+  const ciInstalledConfig = buildSeedInstalledConfig(
+    {
+      id: securityAgent.id,
+      name: securityAgent.name,
+      provider: securityAgent.provider,
+      model: securityAgent.model,
+      systemPrompt: securityAgent.systemPrompt,
+      strategy: securityAgent.strategy,
+      ciFailOn: securityAgent.ciFailOn,
+      version: securityAgent.version,
+    },
+    ciSkillRows.map(({ skill }) => ({
+      id: skill.id,
+      name: skill.name,
+      type: skill.type,
+      version: skill.version,
+      description: skill.description,
+      body: skill.body,
+    })),
+  );
+  if (ciInstall && ciSnapshotStale(ciInstall.installedConfig, ciInstalledConfig)) {
+    // Heal older seeds (no prompt hash, or written before the skills were linked): the demo install
+    // must match the current agent so it is not "outdated". Only the snapshot is rewritten.
+    await db
+      .update(t.ciInstallations)
+      .set({ installedConfig: ciInstalledConfig })
+      .where(eq(t.ciInstallations.id, ciInstall.id));
+  }
+  if (!ciInstall) {
+    [ciInstall] = await db
+      .insert(t.ciInstallations)
+      .values({
+        workspaceId,
+        agentId: securityAgent.id,
+        repoId,
+        repo: 'acme/payments-api',
+        githubRepoId: SEED_CI_INSTALLATION.githubRepoId,
+        agentSlug: SEED_CI_INSTALLATION.agentSlug,
+        targetType: 'gha',
+        triggers: [...SEED_CI_INSTALLATION.triggers],
+        postAs: 'github_review',
+        manifestVersion: SEED_CI_INSTALLATION.manifestVersion,
+        workflowTemplateVersion: SEED_CI_INSTALLATION.workflowTemplateVersion,
+        runnerVersion: SEED_CI_INSTALLATION.runnerVersion,
+        installedConfig: ciInstalledConfig,
+        installMode: 'zip',
+        state: 'active',
+        activatedAt: SEED_CI_INSTALLATION.activatedAt,
+        installedAt: SEED_CI_INSTALLATION.activatedAt,
+      })
+      .returning();
+  }
+  const ciRunExists = async (githubRunId: number, runAttempt: number) => {
+    const [row] = await db
+      .select({ id: t.ciRuns.id })
+      .from(t.ciRuns)
+      .where(
+        and(
+          eq(t.ciRuns.repoId, repoId),
+          eq(t.ciRuns.githubRunId, githubRunId),
+          eq(t.ciRuns.runAttempt, runAttempt),
+        ),
+      );
+    return !!row;
+  };
+  for (const r of SEED_CI_ACCEPTED) {
+    if (await ciRunExists(r.githubRunId, r.runAttempt)) continue;
+    await db.transaction(async (tx) => {
+      const [run] = await tx
+        .insert(t.agentRuns)
+        .values({
+          workspaceId,
+          agentId: securityAgent.id,
+          prId: null, // CI runs stay out of the PR's local run history and cost totals
+          ranAt: r.ranAt,
+          provider: 'openrouter',
+          model: securityAgent.model,
+          durationMs: r.durationMs,
+          tokensIn: r.tokensIn,
+          tokensOut: r.tokensOut,
+          costUsd: r.costUsd,
+          status: 'done',
+          source: 'ci',
+          findingsCount: r.findings.length,
+          grounding: 'ci',
+          blockers: r.counts.CRITICAL,
+        })
+        .returning({ id: t.agentRuns.id });
+      await tx.insert(t.runTraces).values({
+        runId: run!.id,
+        trace: seedCiTrace(r, ciInstall!.id, securityAgent.model),
+      });
+      await tx.insert(t.ciRuns).values({
+        workspaceId,
+        ciInstallationId: ciInstall!.id,
+        repoId,
+        repoFullName: 'acme/payments-api',
+        agentId: securityAgent.id,
+        agentRunId: run!.id,
+        githubRunId: r.githubRunId,
+        runAttempt: r.runAttempt,
+        prNumber: SEED_CI_PR_NUMBER,
+        headSha: SEED_CI_HEAD_SHA,
+        ranAt: r.ranAt,
+        status: r.status,
+        verdict: r.verdict,
+        runnerVersion: SEED_CI_INSTALLATION.runnerVersion,
+        findingsCount: r.findings.length,
+        counts: r.counts,
+        findings: r.findings,
+        costUsd: r.costUsd,
+        durationMs: r.durationMs,
+        githubUrl: r.runUrl,
+        jobUrl: r.jobUrl,
+        source: 'ci',
+      });
+    });
+  }
+  for (const n of SEED_CI_NOTICES) {
+    await db
+      .insert(t.ciRuns)
+      .values({
+        workspaceId,
+        ciInstallationId: ciInstall!.id,
+        repoId,
+        repoFullName: 'acme/payments-api',
+        agentId: securityAgent.id,
+        githubRunId: n.githubRunId,
+        runAttempt: n.runAttempt,
+        prNumber: SEED_CI_PR_NUMBER,
+        headSha: SEED_CI_HEAD_SHA,
+        ranAt: n.ranAt,
+        status: 'rejected',
+        rejectReason: n.reason,
+        conclusion: n.conclusion,
+        githubUrl: n.runUrl,
+        source: 'ci',
+      })
+      .onConflictDoNothing({
+        target: [t.ciRuns.repoId, t.ciRuns.githubRunId, t.ciRuns.runAttempt],
+      });
   }
 
   // ---- demo conventions (acme/payments-api): one scan + three pending

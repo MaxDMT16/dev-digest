@@ -5,6 +5,7 @@
 
 import React from "react";
 import { AppFrame, CommandPalette, ShortcutsHelp, type Crumb } from "@devdigest/ui";
+import { CiAutoSync } from "@/components/ci-auto-sync";
 import { useGlobalShortcuts, useShellCommands, useShellContext } from "./hooks";
 
 export function AppShell({ children, crumb }: { children: React.ReactNode; crumb?: Crumb[] }) {
@@ -21,6 +22,7 @@ export function AppShell({ children, crumb }: { children: React.ReactNode; crumb
 
   return (
     <>
+      <CiAutoSync />
       <AppFrame ctx={ctx} crumb={crumb}>
         {children}
       </AppFrame>

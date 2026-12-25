@@ -37,6 +37,8 @@ import { BlastService } from '../modules/blast/service.js';
 import type { BlastReader } from '../modules/blast/types.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
+import { FsRunnerBundleSource } from '../adapters/runner-bundle/fs.js';
+import type { RunnerBundleSource } from '../modules/ci-export/types.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 
@@ -68,6 +70,8 @@ export interface ContainerOverrides {
   projectContext?: ProjectContextResolver;
   /** Blast radius reader (PR Brief) — tests inject fakes. */
   blast?: BlastReader;
+  /** CI runner bundle source (Export to CI) — tests inject fixtures; the real one reads agent-runner/dist. */
+  runnerBundle?: RunnerBundleSource;
 }
 
 export class Container {
@@ -97,6 +101,7 @@ export class Container {
   private _priceBook?: PriceBook;
   private _projectContext?: ProjectContextResolver;
   private _blast?: BlastReader;
+  private _runnerBundle?: RunnerBundleSource;
 
   constructor(config: AppConfig, db: Db, private overrides: ContainerOverrides = {}) {
     this.config = config;
@@ -168,6 +173,13 @@ export class Container {
       repoIntel: { getBlastRadius: (...a) => this.repoIntel.getBlastRadius(...a) },
     });
     return this._blast;
+  }
+
+  /** Built CI runner source; memoized instance, but it re-reads the files each call (never caches "missing"). */
+  get runnerBundle(): RunnerBundleSource {
+    if (this.overrides.runnerBundle) return this.overrides.runnerBundle;
+    this._runnerBundle ??= new FsRunnerBundleSource(this.config.agentRunnerDistDir);
+    return this._runnerBundle;
   }
 
   /** Import-graph builder (dependency-cruiser). T3 indexer pipeline only. */

@@ -16,6 +16,8 @@ import prHistory from './pr-history/routes.js';
 import projectContext from './project-context/routes.js';
 import brief from './brief/routes.js';
 import evalModule from './eval/index.js';
+import ciExport from './ci-export/index.js';
+import ciRuns from './ci-runs/index.js';
 
 /**
  * Module registry. Each feature module is a Fastify plugin in
@@ -48,4 +50,6 @@ export const modules: Record<string, FastifyPluginAsync> = {
   projectContext,
   brief,
   eval: evalModule,
+  ciExport,
+  ciRuns,
 };

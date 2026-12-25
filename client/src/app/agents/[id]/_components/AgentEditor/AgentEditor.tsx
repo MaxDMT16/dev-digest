@@ -1,5 +1,5 @@
 /* AgentEditor — agent editor: Config (model + system prompt) and Skills
-   (attach / enable / reorder). Later milestones add Evals/Stats/CI tabs.
+   (attach / enable / reorder). Evals and CI tabs follow; Stats comes later.
    Tab state still lives in ?tab= for forward-compatibility. */
 "use client";
 
@@ -11,6 +11,7 @@ import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
 import { ContextTab } from "./_components/ContextTab";
 import { EvalsTab } from "./_components/EvalsTab";
+import { CiTab } from "./_components/CiTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
 
@@ -21,6 +22,7 @@ const TAB_BODIES: Record<string, TabComponent> = {
   skills: SkillsTab,
   context: ContextTab,
   evals: EvalsTab,
+  ci: CiTab,
 };
 
 export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; onTab: (t: string) => void }) {

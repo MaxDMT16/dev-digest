@@ -37,8 +37,8 @@ const INJECTION_GUARD =
   LANGUAGE_RULE;
 
 export function wrapUntrusted(label: string, content: string): string {
-  // strip any attempt to close our own delimiter
-  const safe = content.replaceAll('</untrusted>', '<\\/untrusted>');
+  // strip any attempt to close our own delimiter (case / whitespace variants too)
+  const safe = content.replace(/<\/\s*untrusted\s*>/gi, '<\\/untrusted>');
   return `<untrusted source="${label}">\n${safe}\n</untrusted>`;
 }
 
@@ -112,7 +112,7 @@ export interface PromptParts {
   system: string;
   /** Linked skill bodies (trusted-ish; community skills should be sanitized upstream). */
   skills?: string[];
-  /** Relevant memory items (trusted, curated). */
+  /** Relevant memory items (curated, but fenced as untrusted data: entries may be repo-authored). */
   memory?: string[];
   /** Project-context spec chunks (untrusted content). */
   specs?: string[];
@@ -185,7 +185,9 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
   const intentSection = renderIntentSection(parts.intent);
   if (intentSection) userSections.push(intentSection);
   if (skillsBlock) userSections.push(`## Skills / rules\n${skillsBlock}`);
-  if (memoryBlock) userSections.push(`## Relevant memory\n${memoryBlock}`);
+  if (memoryBlock) {
+    userSections.push(`## Relevant memory\n${wrapUntrusted('memory', memoryBlock)}`);
+  }
   if (parts.repoMap && parts.repoMap.trim().length > 0) {
     userSections.push(`## Repo skeleton\n${wrapUntrusted('repo-map', parts.repoMap)}`);
   }

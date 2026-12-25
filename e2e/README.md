@@ -105,3 +105,4 @@ a CI artifact by `.github/workflows/e2e-web.yml`).
 | `11-pr-smart-diff` | PR #482 → Files changed → five role groups, findings counter, inline finding under `src/config.ts`, outside-the-diff block, Original order switch |
 | `12-pr-blast-radius` | PR #482 → Overview tab → seeded Blast radius block (changed symbols, caller `file:line`, endpoints, cron) |
 | `13-pr-brief` | PR #482 → Overview tab → stored PR Brief (summary, Review focus `src/config.ts:12`) → click opens Files changed with `stripeKey` |
+| `14-ci-export` | sidebar CI Runs → seeded runs (`gate failed`, `succeeded`, cost `unknown`, `credential` notice) → Security Reviewer CI tab (`Active in 1 repo`) → Add to CI wizard → Preview lists `.github/workflows/devdigest-review-security-reviewer.yml` → Cancel (no Install) |

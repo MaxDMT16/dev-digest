@@ -81,6 +81,14 @@ install_if_needed server
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# agent-runner/ (the CI runner exported to GitHub Actions) is bundled into
+# agent-runner/dist by ncc; the API serves that bundle from /agents/:id/ci/*.
+# It imports reviewer-core and server/src/vendor/shared, so their deps must exist
+# first (installed above). Frozen install: never rewrite its lockfile. Skipped with --db-only.
+if [ "$DB_ONLY" -eq 0 ] && [ ! -d agent-runner/node_modules ]; then
+  log "installing deps in agent-runner"
+  (cd agent-runner && pnpm install --frozen-lockfile)
+fi
 # mcp/ (stdio MCP server) is launched by the MCP client via .mcp.json, not by this
 # script; we only make sure mcp/dist exists. Uses npm. Skipped with --no-mcp / --db-only.
 if [ "$DB_ONLY" -eq 0 ] && [ "$RUN_MCP" -eq 1 ]; then
@@ -102,6 +110,10 @@ if [ "$DB_ONLY" -eq 1 ]; then
   log "DB ready. Postgres is running; server/client not started (--db-only)."
   exit 0
 fi
+
+# --- agent-runner bundle (not committed; export returns 503 without it) -------
+log "building agent-runner bundle"
+(cd agent-runner && pnpm build) || { echo "agent-runner build failed: the CI export would return 503 ci_runner_bundle_missing" >&2; exit 1; }
 
 # --- dev servers -------------------------------------------------------------
 SERVER_PID=""

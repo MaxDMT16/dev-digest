@@ -1,0 +1,90 @@
+# agent-runner suite — the bundled CI runner exported to GitHub Actions
+# (@devdigest/agent-runner). pnpm + @vercel/ncc. The bundle (dist/) is built
+# here and is NOT committed. It imports reviewer-core's RAW source and
+# server/src/vendor/shared, hence the path filters and the extra installs.
+name: agent-runner
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent-runner/**'
+      - 'reviewer-core/**'
+      - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
+      - '.github/workflows/agent-runner.yml'
+  pull_request:
+    paths:
+      - 'agent-runner/**'
+      - 'reviewer-core/**'
+      - 'server/src/vendor/shared/**'
+      - 'server/package.json'
+      - 'server/pnpm-lock.yaml'
+      - '.github/workflows/agent-runner.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-runner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: typecheck, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            server/pnpm-lock.yaml
+            agent-runner/pnpm-lock.yaml
+
+      # reviewer-core's raw source is bundled; its deps (openai, zod) must resolve. npm.
+      - name: Install reviewer-core deps
+        working-directory: reviewer-core
+        run: npm ci
+
+      - name: Install server deps
+        working-directory: server
+        run: pnpm install --frozen-lockfile
+
+      - name: Install agent-runner deps
+        working-directory: agent-runner
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        working-directory: agent-runner
+        run: pnpm typecheck
+
+      - name: Tests
+        working-directory: agent-runner
+        run: pnpm test
+
+      - name: Build bundle
+        working-directory: agent-runner
+        run: pnpm build
+
+      # The exported action runs dist/ as a standalone folder. With no GitHub
+      # context it must fail fast with a clear message, not crash on a missing module.
+      - name: Smoke test the bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/runner"
+          cp agent-runner/dist/index.js agent-runner/dist/package.json "$RUNNER_TEMP/runner/"
+          cd "$RUNNER_TEMP/runner"
+          set +e
+          out="$(node index.js 2>&1)"
+          code=$?
+          set -e
+          echo "$out"
+          [ "$code" -eq 1 ] || { echo "::error::expected exit 1, got $code"; exit 1; }
+          echo "$out" | grep -q '\[agent-runner\] FAILED' || { echo "::error::missing '[agent-runner] FAILED' in output"; exit 1; }

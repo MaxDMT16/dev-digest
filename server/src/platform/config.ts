@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { z } from 'zod';
 import { homedir } from 'node:os';
 import { join, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Central, zod-validated environment config. Loaded once at startup.
@@ -58,6 +59,8 @@ const EnvSchema = z.object({
       }
       return out;
     }),
+  // Built CI runner bundle (agent-runner `pnpm build`). Default: <repo>/agent-runner/dist.
+  AGENT_RUNNER_DIST_DIR: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
@@ -99,6 +102,8 @@ export type AppConfig = {
   repoIntelEnabled: boolean;
   /** Clone-relative folders limiting the Project Context scan; empty = whole clone. */
   projectContextRoots: string[];
+  /** Absolute dir holding the built CI runner (`index.js`, `package.json`). */
+  agentRunnerDistDir: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -106,6 +111,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const cloneDirRaw =
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
+  const serverRoot = fileURLToPath(new URL('../../', import.meta.url));
+  const distRaw = parsed.AGENT_RUNNER_DIST_DIR?.trim();
+  const agentRunnerDistDir = distRaw
+    ? isAbsolute(distRaw)
+      ? distRaw
+      : resolve(process.cwd(), distRaw)
+    : resolve(serverRoot, '..', 'agent-runner', 'dist');
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -129,5 +141,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
     projectContextRoots: parsed.PROJECT_CONTEXT_ROOTS,
+    agentRunnerDistDir,
   };
 }

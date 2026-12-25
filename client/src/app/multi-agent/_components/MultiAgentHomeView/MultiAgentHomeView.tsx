@@ -1,4 +1,4 @@
-/* /multi-agent — Configure run (SPEC-04 AC-58..62) and the recent multi-agent runs list (AC-63, AC-64). */
+/* /multi-agent — Configure run (SPEC-05 AC-58..62) and the recent multi-agent runs list (AC-63, AC-64). */
 "use client";
 
 import React from "react";

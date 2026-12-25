@@ -1,7 +1,7 @@
-# Implementation Plan: Multi-Agent Review (SPEC-04)
+# Implementation Plan: Multi-Agent Review (SPEC-05)
 
 Status: approved
-Spec: [server/specs/2026-12-19-multi-agent-review.md](../../server/specs/2026-12-19-multi-agent-review.md) (SPEC-04, approved). The client and reviewer-core link to it. AC-29 and AC-38 are struck through and skipped.
+Spec: [server/specs/2026-12-19-multi-agent-review.md](../../server/specs/2026-12-19-multi-agent-review.md) (SPEC-05, approved). The client and reviewer-core link to it. AC-29 and AC-38 are struck through and skipped.
 Branch: `MaxDMT16/multi-agent-review`. Author: `implementation-planner`.
 
 ## Implementation Plan: Multi-Agent Review
@@ -89,7 +89,7 @@ Findings:
     - `client.yml` (`client/**`) already covers the client copy.
     - `reviewer-core.yml` already includes `server/src/vendor/shared/**`.
     - `e2e-web.yml` covers client, server and e2e.
-15. **e2e spec index.** A new flow needs an index line in `e2e/docs/specs/` (`e2e/AGENTS.md:33-34`). It links to SPEC-04.
+15. **e2e spec index.** A new flow needs an index line in `e2e/docs/specs/` (`e2e/AGENTS.md:33-34`). It links to SPEC-05.
 16. **Existing unused `runs.json` multi-agent keys.** These are `column`, `conflicts`, `tabs` and `page.*` (`client/messages/en/runs.json:6-16,117-140`). They are left as they are, not deleted and not reused. The new screens use new namespaces, so that tasks in one wave never share a JSON file (see §2.6).
 17. **AC-30.** The picker must let the user tick more than 5 (to show the hint), not cap the checkboxes.
 18. **`agent-runner/` is a source consumer of the changed code.** It is a CI runner package (pnpm; scripts `typecheck`, `build` (ncc), `test`), and the spec's non-goal forbids any change to it.
@@ -589,7 +589,7 @@ next-intl auto-loads every `messages/en/*.json` (`src/i18n/request.ts:9-24`). Co
 | T13 | ui | `client/src/app/repos/[repoId]/pulls/[number]/_components/{RunReviewPicker,RunReviewDropdown,PrDetailHeader}/**`, `client/src/app/repos/[repoId]/pulls/[number]/page.tsx` (only if a prop must change), `client/messages/en/prReview.json` | T8, T4 | AC-82, 83, 30, 31 (picker rows), 32, 33, 34, 35, 36, 37 (picker), 78, 80, 81 | frontend-architecture, react-best-practices, next-best-practices, react-testing-library | RTL: open shows the heading, Clear, a row per enabled agent with "~6s" or "—", and nothing checked; 0 selected disables the button; 6 selected disables it with the at-most-5 hint; the Manage agents link goes to `/agents` and Configure goes to `/multi-agent?pr=<prId>`; 1 selected calls `onRunStart`, POSTs `/pulls/:id/review` with `{agentId}` and calls `onRunsStarted`; 2 selected POSTs `/pulls/:id/multi-agent-runs` and pushes `/multi-agent/<id>`; 409 shows a link; another error keeps the selection; no agents shows the empty state; Escape closes and `aria-expanded` toggles; the header shows the latest multi-run link only when one exists. `RunReviewDropdown/` is deleted and a grep finds no import of it. `cd client && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/vitest run RunReviewPicker PrDetailHeader FindingsTab`; lockfile diff empty |
 | TW1 | test-writer | `server/test/multi-agent-runs.it.test.ts`, `server/test/multi-agent-trace.it.test.ts` | T7, T10 | AC-1, 2, 3, 4, 5, 6, 7, 8 (if feasible), 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 93, 94, 28, 71, 72, 73, 91 | onion-architecture, fastify-best-practices | `buildApp({ overrides: { llm: { …: ScriptedLLMProvider/GatedLLM } } })` + `app.inject`. Cases: start gives 201 and rows linked to the multi-run while a single `/review` run has `multi_agent_run_id` null. `GatedLLM`: both agents reach the model before release (parallel). Validation cases for range, unknown, foreign-workspace, disabled and duplicate give a 422 envelope with nothing created and model calls = 0. A foreign PR gives 404. An active run gives a 409 envelope with the id. `Promise.all` of two starts gives one 201 and one 409. One agent fails and the other is done with its findings. Cancel one and the other finishes. Diff load failure marks all failed. Reap then start is allowed and the reaped run has an error text. Detail totals (fixed rows), unknown cost gives null, partial. The recent list returns the 10 newest. Latest null and present. A foreign multi-run id gives 404. Estimates are the latest `source='local'` done run per agent with nulls otherwise. An inserted newer `source='ci'` done run for the same agent and PR is ignored, and a ci-only agent gets `last_run: null` (AC-93, AC-94). The model is never called. `/review` `{agentId}` and `{all:true}` keep their response shape. Trace: model_calls per call, block estimates, rejected list, and a throw on call 2 gives `model_calls.length === 1`. AC-8: try `buildApp` with a non-test `nodeEnv`; if that is impossible, report it. `cd server && pnpm exec vitest run multi-agent` (Docker) |
 | TW2 | test-writer | `server/test/seed-multi-agent.it.test.ts` | T10, T7 | AC-77 | drizzle-orm-patterns | Seed twice gives the same counts. `GET /multi-agent-runs/:id` for the seeded run has 2 agents, one non-conflict group (`src/api/users.ts:45`) and one conflict group (`src/config.ts:12`), total cost 0.025 and time 9200. `cd server && pnpm exec vitest run seed-multi-agent` |
-| TW3 | test-writer | `e2e/specs/14-multi-agent-review.flow.json`, `e2e/README.md` (coverage row) | T10, T11, T12 | AC-43, 44, 49, 54, 64, 65, 68, 77 (read-only browser check) | — (e2e conventions in `e2e/AGENTS.md`) | Flow: open `{BASE}/`, then the sidebar link "Multi-Agent Review", then `wait --url /multi-agent`, then `wait --text "Run a Multi-Agent Review"`, then the recent row "#482" click, then `wait --url /multi-agent/`, then `wait --text "parallel fan-out"`, the agent names, "Hardcoded Stripe secret key in commit", "did not flag". Then click "Tabs" and wait for the summary text, and click "Show only conflicts" and wait for "src/config.ts". No Run Review click and no model call. Click only above the fold (1280x577). No uppercase-CSS label assertions. Validate the JSON. `./scripts/e2e.sh` (port overrides if 5433 is busy, `server/INSIGHTS.md:130`). Then revert `client/pnpm-lock.yaml` if rewritten |
+| TW3 | test-writer | `e2e/specs/15-multi-agent-review.flow.json`, `e2e/README.md` (coverage row) | T10, T11, T12 | AC-43, 44, 49, 54, 64, 65, 68, 77 (read-only browser check) | — (e2e conventions in `e2e/AGENTS.md`) | Flow: open `{BASE}/`, then the sidebar link "Multi-Agent Review", then `wait --url /multi-agent`, then `wait --text "Run a Multi-Agent Review"`, then the recent row "#482" click, then `wait --url /multi-agent/`, then `wait --text "parallel fan-out"`, the agent names, "Hardcoded Stripe secret key in commit", "did not flag". Then click "Tabs" and wait for the summary text, and click "Show only conflicts" and wait for "src/config.ts". No Run Review click and no model call. Click only above the fold (1280x577). No uppercase-CSS label assertions. Validate the JSON. `./scripts/e2e.sh` (port overrides if 5433 is busy, `server/INSIGHTS.md:130`). Then revert `client/pnpm-lock.yaml` if rewritten |
 | D1 | doc-writer | `reviewer-core/docs/pipeline.md`, `reviewer-core/docs/README.md`, `server/docs/**` | T3, T6, T7, T10 | docs for AC-71..76, 85–90, 91, 92, 93, 94 | — | `reviewer-core/docs/pipeline.md` is created; `agent-runner/CLAUDE.md` "Read When" already links it and it is currently missing (`reviewer-core/docs` has only `README.md`). It describes: diff → prompt (`assemblePrompt` + injection guard) → LLM (single-pass / map-reduce) → reduce → mandatory `groundFindings` gate → score from survivors → deterministic `countBlockers`, plus the new optional `ReviewOutcome.calls`, `ReviewInput.now` and the per-call `result` event `data.modelCall`, and states that these invariants are unchanged. It is linked from `reviewer-core/docs/README.md`. Server docs (a page under `server/docs/` per its README layout, indexed there) cover: the multi-agent run flow (start transaction + advisory lock, parallel fan-out, derived active status, reaper), the grouping rule and constants (0.8/0.2/0.35, union-find, conflict rule, cell states), totals and the estimate rule (`source='local'` done runs only), and the trace fields (`prompt_block_tokens` estimate method, `model_calls`, `grounding_rejected`). No code, specs or `INSIGHTS.md`; nothing under `agent-runner/` |
 
 `owner` maps to agents as follows: backend (incl. reviewer-core) → `implementer-backend`, ui → `implementer-ui`, test-writer → `test-writer`, D1 → `doc-writer`.
@@ -771,7 +771,7 @@ No open questions remain. The user answered on 2026-12-19:
 2. **AC-8:** accepted on code review (the POST uses the same `REVIEW_START_RATE_LIMIT` as `/pulls/:id/review`) if TW1 cannot enable the limiter with a non-test `nodeEnv` (`app.ts:120`).
 3. **doc-writer runs after wave 3:** yes (task D1, wave 4).
 
-**Spec amendment (re-approved 2026-12-19).** SPEC-04 gained AC-92 (the CI runner's review results, posted review/comment, result artifact and exit code are unchanged). AC-24 is renumbered to AC-93 and AC-25 to AC-94, and the estimate uses only the latest `done` run with `source = 'local'`. This plan already uses the new IDs. AC-24 and AC-25 no longer appear as live requirements.
+**Spec amendment (re-approved 2026-12-19).** SPEC-05 gained AC-92 (the CI runner's review results, posted review/comment, result artifact and exit code are unchanged). AC-24 is renumbered to AC-93 and AC-25 to AC-94, and the estimate uses only the latest `done` run with `source = 'local'`. This plan already uses the new IDs. AC-24 and AC-25 no longer appear as live requirements.
 
 **Follow-ups outside this feature's scope** (recorded; not planned here):
 - Remove the unused multi-agent keys in `runs.json` (`:6-16,117-140`).
@@ -1104,7 +1104,7 @@ No open questions remain. The user answered on 2026-12-19:
 - context: plan §2.5.
 
 #### TW3: e2e flow over the seeded multi-agent run   (wave 4, owner: test-writer)
-- owned globs: `e2e/specs/14-multi-agent-review.flow.json`, `e2e/README.md`
+- owned globs: `e2e/specs/15-multi-agent-review.flow.json`, `e2e/README.md`
 - covers: AC-43, 44, 49, 54, 64, 65, 68, 77
 - skills_applied: e2e conventions (`e2e/AGENTS.md`)
 - acceptance checks:
@@ -1112,8 +1112,8 @@ No open questions remain. The user answered on 2026-12-19:
   - Read-only, no model call, clicks only above the fold, `wait --text` after each `wait --url`, no uppercase-CSS labels, valid JSON.
   - Add a coverage row in `e2e/README.md`.
   - `./scripts/e2e.sh` passes all 14 flows. Revert `client/pnpm-lock.yaml` if it was rewritten.
-  - The main session adds the `e2e/docs/specs/README.md` index line linking SPEC-04 (`e2e/AGENTS.md:33-34`).
-- test files: `e2e/specs/14-multi-agent-review.flow.json`
+  - The main session adds the `e2e/docs/specs/README.md` index line linking SPEC-05 (`e2e/AGENTS.md:33-34`).
+- test files: `e2e/specs/15-multi-agent-review.flow.json`
 - insights refs: `e2e/INSIGHTS.md:9` (ports), `e2e/INSIGHTS.md:19` (JSON quotes), `e2e/INSIGHTS.md:26` (wait before click), `e2e/INSIGHTS.md:28` (1280x577 viewport), `e2e/INSIGHTS.md:34` (uppercase labels)
 - depends on: T10, T11, T12
 - context:
@@ -1131,7 +1131,7 @@ No open questions remain. The user answered on 2026-12-19:
     - the outcome fields, including the optional `calls` and `dropped`;
     - the event stream, including `result` events carrying `data.modelCall`;
     - the optional `ReviewInput.now`;
-    - an explicit "Invariants (unchanged by SPEC-04)" list;
+    - an explicit "Invariants (unchanged by SPEC-05)" list;
     - a note that `server` and `agent-runner` compile this source.
   - Server: a page under `server/docs/` following `server/docs/README.md`'s layout, added to its index. It covers:
     - the multi-agent run lifecycle (routes, start transaction + advisory lock, 409 code `multi_agent_run_active`, parallel fan-out only for multi-runs, derived active status, the reaper);

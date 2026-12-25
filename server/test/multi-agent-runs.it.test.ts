@@ -1,4 +1,4 @@
-// Covers (SPEC-04 multi-agent review, integration against real Postgres):
+// Covers (SPEC-05 multi-agent review, integration against real Postgres):
 // - POST /pulls/:id/multi-agent-runs: 201 + runs linked to the multi-run, single /review runs unlinked (AC-1, AC-12)
 // - parallel fan-out: both agents reach the model before either is released (AC-2)
 // - validation: range, unknown, foreign-workspace, disabled, duplicate give a 422 envelope, nothing created,

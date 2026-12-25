@@ -1,4 +1,4 @@
-// Covers (SPEC-04 trace additions, integration against real Postgres):
+// Covers (SPEC-05 trace additions, integration against real Postgres):
 // - a done run's trace lists one model_calls entry per model call with tokens, cost and measured ms (AC-71, AC-73)
 // - prompt_block_tokens are estimates labelled `utf8_bytes_div_4`, derived from the assembled prompt (AC-72)
 // - grounding_rejected lists the findings grounding dropped, with the reason (AC-71)

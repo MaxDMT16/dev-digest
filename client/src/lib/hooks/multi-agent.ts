@@ -1,4 +1,4 @@
-/* hooks/multi-agent.ts — React Query hooks for Multi-Agent Review (SPEC-04).
+/* hooks/multi-agent.ts — React Query hooks for Multi-Agent Review (SPEC-05).
    Keys: ["multi-agent-run", id], ["multi-agent-runs"], ["multi-agent-run-latest", prId],
    ["agent-estimates", prId]. Estimates and lists never call a model. */
 "use client";

@@ -1,4 +1,4 @@
-/* multi-agent.ts — pure domain helpers for the Multi-Agent Review screens (SPEC-04).
+/* multi-agent.ts — pure domain helpers for the Multi-Agent Review screens (SPEC-05).
    No React, no fetch. Cost and duration text come from format-usage / format-duration. */
 
 import {

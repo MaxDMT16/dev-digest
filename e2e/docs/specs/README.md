@@ -16,4 +16,4 @@ Specs for this package. When a spec is needed: root [AGENTS.md](../../../AGENTS.
 - [2026-12-05 — e2e: PR Blast Radius flow](../../../docs/specs/2026-12-05-blast-radius.md) — `implemented`
 - [2026-12-06 — e2e: PR Brief flow](../../../server/specs/2026-12-06-pr-brief.md) — `implemented`
 - [2026-12-19 — e2e: CI Runs + Export to CI flow](../../../server/specs/2026-12-19-export-to-ci.md) — SPEC-04 (flow 14), `implemented` once `14-ci-export` passes
-- [2026-12-19 — e2e: Multi-Agent Review flow](../../../server/specs/2026-12-19-multi-agent-review.md) — `approved` (behaviour: [owner spec](../../../server/specs/2026-12-19-multi-agent-review.md); flow `14-multi-agent-review`)
+- [2026-12-19 — e2e: Multi-Agent Review flow](../../../server/specs/2026-12-19-multi-agent-review.md) — `approved` (behaviour: [owner spec](../../../server/specs/2026-12-19-multi-agent-review.md); flow `15-multi-agent-review`)

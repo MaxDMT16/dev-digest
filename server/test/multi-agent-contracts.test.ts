@@ -1,5 +1,5 @@
 /**
- * SPEC-04 shared contracts: multi-agent run DTOs and the additive RunTrace
+ * SPEC-05 shared contracts: multi-agent run DTOs and the additive RunTrace
  * fields. Old trace documents (no new fields) must keep parsing.
  */
 import { describe, it, expect } from 'vitest';

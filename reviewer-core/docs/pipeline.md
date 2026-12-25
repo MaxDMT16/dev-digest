@@ -59,7 +59,7 @@ flowchart TD
 
 `ReviewInput.now?: () => number` defaults to `Date.now` and is used only to time each `completeStructured` call (`ModelCallUsage.ms`, `run.ts:205,219,228`). Tests pass a fake clock to get deterministic `ms`.
 
-## Invariants (unchanged by SPEC-04)
+## Invariants (unchanged by SPEC-05)
 
 - Pure: no DB, GitHub or filesystem access; the only side effect is the injected `LLMProvider`.
 - The grounding gate is mandatory and runs once, after the reduce, on every path.

@@ -1,5 +1,5 @@
 # Spec: Multi-Agent Review
-Spec ID: SPEC-04
+Spec ID: SPEC-05
 Status: approved
 Supersedes: none
 

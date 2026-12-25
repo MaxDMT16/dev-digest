@@ -1,4 +1,4 @@
-/* Configure run (SPEC-04 AC-58..62, 84): pick a PR, pick 2–5 agents, fan out.
+/* Configure run (SPEC-05 AC-58..62, 84): pick a PR, pick 2–5 agents, fan out.
    Selection is derived: `selectionByPr[prId] ?? defaultSelection(...)`; there is no syncing effect. */
 "use client";
 

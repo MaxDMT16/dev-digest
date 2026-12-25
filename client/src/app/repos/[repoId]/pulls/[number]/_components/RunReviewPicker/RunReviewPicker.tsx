@@ -1,4 +1,4 @@
-/* RunReviewPicker — "Run Review ▾" trigger plus a local checkbox panel (SPEC-04).
+/* RunReviewPicker — "Run Review ▾" trigger plus a local checkbox panel (SPEC-05).
    The vendored Dropdown cannot host checkboxes, so the panel is built here. */
 "use client";
 

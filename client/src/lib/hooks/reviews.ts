@@ -165,6 +165,8 @@ export function useFindingAction() {
       }
       // PR list FINDINGS column counts open findings only.
       qc.invalidateQueries({ queryKey: ["pulls"] });
+      // Multi-agent results page (both modes) shows the same findings (AC-57).
+      qc.invalidateQueries({ queryKey: ["multi-agent-run"] });
     },
   });
 }

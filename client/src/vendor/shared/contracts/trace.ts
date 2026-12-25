@@ -72,6 +72,40 @@ export const RunStats = z.object({
 });
 export type RunStats = z.infer<typeof RunStats>;
 
+export const PromptBlockTokens = z.object({
+  system: z.number().int().nullable(),
+  skills: z.number().int().nullable(),
+  memory: z.number().int().nullable(),
+  specs: z.number().int().nullable(),
+  callers: z.number().int().nullable(),
+  repo_map: z.number().int().nullable(),
+  pr_description: z.number().int().nullable(),
+  intent: z.number().int().nullable(),
+  diff_and_task: z.number().int().nullable(), // user_total − Σ user-side blocks (≥0)
+  user_total: z.number().int().nullable(),
+  method: z.string(), // 'utf8_bytes_div_4' — estimate, label as such
+});
+export type PromptBlockTokens = z.infer<typeof PromptBlockTokens>;
+
+export const ModelCallTrace = z.object({
+  label: z.string(),
+  model: z.string().nullish(),
+  tokens_in: z.number().int().nullable(),
+  tokens_out: z.number().int().nullable(),
+  cost_usd: z.number().nullable(),
+  ms: z.number().int().nullable(),
+});
+export type ModelCallTrace = z.infer<typeof ModelCallTrace>;
+
+export const GroundingRejection = z.object({
+  title: z.string(),
+  file: z.string(),
+  start_line: z.number().int().nullable(),
+  end_line: z.number().int().nullable(),
+  reason: z.string(),
+});
+export type GroundingRejection = z.infer<typeof GroundingRejection>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -91,6 +125,10 @@ export const RunTrace = z.object({
   project_context: ProjectContextTrace.nullish(),
   ci: CiTraceInfo.nullish(),
   log: z.array(RunLogLine),
+  // nullish: trace documents persisted before these fields existed lack them.
+  prompt_block_tokens: PromptBlockTokens.nullish(),
+  model_calls: z.array(ModelCallTrace).nullish(),
+  grounding_rejected: z.array(GroundingRejection).nullish(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
 

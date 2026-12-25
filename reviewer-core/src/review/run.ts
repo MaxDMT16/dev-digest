@@ -41,6 +41,20 @@ export interface ReviewEvent {
   data?: unknown;
 }
 
+/** Usage of one completed model call (one per chunk). */
+export interface ModelCallUsage {
+  /** Chunk label ('all files' in single-pass, the file path in map-reduce). */
+  label: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+  /** null = provider did not report a cost (never coerced to 0). */
+  costUsd: number | null;
+  /** Wall time around `completeStructured`, from `ReviewInput.now ?? Date.now`. */
+  ms: number;
+  attempts?: number;
+}
+
 export interface ReviewInput {
   /** Agent system prompt (trusted). */
   systemPrompt: string;
@@ -95,6 +109,8 @@ export interface ReviewInput {
    * type, e.g. the server's RunCancelledError); the engine stays agnostic.
    */
   checkCancelled?: () => void;
+  /** Injectable clock (ms) used to time each model call. Defaults to `Date.now`. */
+  now?: () => number;
 }
 
 export interface ReviewOutcome {
@@ -115,6 +131,26 @@ export interface ReviewOutcome {
   costUsd: number | null;
   /** Joined raw model outputs (for the run trace). */
   raw: string;
+  /** One record per completed model call, in order. Always set by `reviewPullRequest`; optional so hand-built outcomes still compile. */
+  calls?: ModelCallUsage[];
+}
+
+/** Pure guard: the `modelCall` carried in `data` of a per-chunk `result` event, if any. */
+export function modelCallFromEvent(e: ReviewEvent): ModelCallUsage | undefined {
+  if (e.kind !== 'result' || typeof e.data !== 'object' || e.data === null) return undefined;
+  const mc = (e.data as { modelCall?: unknown }).modelCall;
+  if (typeof mc !== 'object' || mc === null) return undefined;
+  const c = mc as Partial<ModelCallUsage>;
+  if (
+    typeof c.label !== 'string' ||
+    typeof c.model !== 'string' ||
+    typeof c.tokensIn !== 'number' ||
+    typeof c.tokensOut !== 'number' ||
+    typeof c.ms !== 'number' ||
+    !(c.costUsd === null || typeof c.costUsd === 'number')
+  )
+    return undefined;
+  return c as ModelCallUsage;
 }
 
 function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: number): ReviewMode {
@@ -165,6 +201,8 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   let tokensOut = 0;
   let costUsd: number | null = 0;
   const raws: string[] = [];
+  const calls: ModelCallUsage[] = [];
+  const now = input.now ?? Date.now;
 
   for (const chunk of chunks) {
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
@@ -178,6 +216,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     );
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
     if (mode === 'single-pass') assembly = a.assembly;
+    const startedAt = now();
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,
@@ -186,12 +225,25 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
       maxRetries,
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     });
+    const ms = now() - startedAt;
+    const modelCall: ModelCallUsage = {
+      label: chunk.label,
+      model: res.model ?? input.model,
+      tokensIn: res.tokensIn,
+      tokensOut: res.tokensOut,
+      costUsd: res.costUsd ?? null,
+      ms,
+      ...(res.attempts !== undefined ? { attempts: res.attempts } : {}),
+    };
+    calls.push(modelCall);
     tokensIn += res.tokensIn;
     tokensOut += res.tokensOut;
     costUsd = costUsd == null || res.costUsd == null ? null : costUsd + res.costUsd;
     raws.push(res.raw);
     partials.push(res.data);
-    emit('result', `${chunk.label}: ${res.data.findings.length} candidate finding(s)`);
+    emit('result', `${chunk.label}: ${res.data.findings.length} candidate finding(s)`, {
+      modelCall,
+    });
   }
 
   const merged = reduceReviews(partials);
@@ -222,5 +274,6 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     tokensOut,
     costUsd,
     raw: raws.join('\n---\n'),
+    calls,
   };
 }

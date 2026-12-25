@@ -97,6 +97,8 @@ jobs:
           # tsx directly (not `pnpm start`): the committed package.json's start
           # is `node dist/server.js`, which would need a build first. tsx runs
           # the TS entrypoint as dev does. (server/package.json is skip-worktree.)
+          # Flows run back-to-back from one IP: lift the default 120 req/min cap.
+          export RATE_LIMIT_MAX=100000
           nohup pnpm exec tsx src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
           echo "waiting for API /health…"
           for i in $(seq 1 30); do

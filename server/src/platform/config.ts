@@ -36,6 +36,9 @@ const EnvSchema = z.object({
   API_HOST: z.string().min(1).default('127.0.0.1'),
   API_ALLOWED_HOSTS: z.string().optional(),
   WEB_PORT: z.coerce.number().int().default(3000),
+  // Global per-IP request cap per minute. Raised by the e2e stack, whose flows
+  // fire far more than 120 requests/min from one IP.
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
   // Comma-separated clone-relative folders that limit the Project Context scan.
   PROJECT_CONTEXT_ROOTS: z
@@ -83,6 +86,8 @@ export type AppConfig = {
   /** Browser origins allowed to call the API (CORS + Origin check). */
   allowedOrigins: string[];
   webPort: number;
+  /** Global API rate limit (requests per IP per minute). */
+  rateLimitMax: number;
   /** Absolute path where repos are cloned (~/.devdigest/workspace by default). */
   cloneDir: string;
   /** Absolute path to the writable secrets store (BYO keys from the UI). */
@@ -133,6 +138,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ],
     allowedOrigins: [`http://localhost:${parsed.WEB_PORT}`, `http://127.0.0.1:${parsed.WEB_PORT}`],
     webPort: parsed.WEB_PORT,
+    rateLimitMax: parsed.RATE_LIMIT_MAX,
     cloneDir,
     secretsPath: join(homedir(), '.devdigest', 'secrets.json'),
     nodeEnv: parsed.NODE_ENV,

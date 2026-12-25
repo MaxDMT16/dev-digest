@@ -32,6 +32,7 @@ flowchart TD
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
   SKILLS["/skills"] --> SKILL["/skills/:id<br/>config · preview · stats · versions"]
   EVAL["/eval<br/>eval dashboard"] --> AGENTEVAL["/eval/:agentId?days=<br/>runs · trend · compare · promote"]
+  MULTI["/multi-agent?pr=<br/>configure run · recent runs"] --> MULTIRUN["/multi-agent/:id<br/>results"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
@@ -41,6 +42,7 @@ flowchart TD
   SKILLS -->|"/skills · /skills/:id · /skills/import · /skills/community"| API
   EVAL -->|"GET /eval/dashboard"| API
   AGENTEVAL -->|"GET /agents/:id/eval-summary · /eval-runs/:runId · /eval-runs/compare<br/>POST /agents/:id/eval-runs · /eval-runs/:runId/promote"| API
+  MULTI -->|"GET /multi-agent-runs · /pulls/:id/agent-estimates · /pulls/:id/multi-agent-runs/latest<br/>POST /pulls/:id/multi-agent-runs"| API
   SETTINGS -->|"/settings · /providers"| API
 ```
 

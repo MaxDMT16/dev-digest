@@ -45,9 +45,10 @@ Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
 `scanSecrets` / `scanJsonSecrets` (credential scanner; returns line numbers or
 field paths and kinds, never the matched value; `prefix_only` mode skips the
 entropy rule), `parseUnifiedDiff` (the single shared diff parser) and
-`countBySeverity`. Memory items are fenced as untrusted (`<untrusted source="memory">`).
-Contracts (`Review`, `Finding`, `Verdict`, …) come from
-`@devdigest/shared`.
+`countBySeverity`. Memory items are fenced as untrusted (`<untrusted source="memory">`). Contracts (`Review`, `Finding`, `Verdict`, …) come from
+`@devdigest/shared`. `ReviewOutcome.calls` lists per-call usage
+(`ModelCallUsage`: label, model, tokens, `costUsd` or null, `ms`); each is also
+sent as `data.modelCall` on the per-chunk `result` event (`modelCallFromEvent`).
 
 ## Testing
 

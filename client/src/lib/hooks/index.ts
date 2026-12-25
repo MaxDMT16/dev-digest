@@ -14,3 +14,4 @@ export * from "./smart-diff";
 export * from "./project-context";
 export * from "./evals";
 export * from "./ci";
+export * from "./multi-agent";

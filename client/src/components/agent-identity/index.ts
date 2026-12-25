@@ -1,0 +1,1 @@
+export { AgentIdentityIcon } from "./AgentIdentityIcon";

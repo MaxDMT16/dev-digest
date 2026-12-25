@@ -52,7 +52,7 @@ Add `security-reviewer` in parallel only if the plan lists a security risk trigg
 3. Unless `--no-pr`: show the user the PR title/description and **ask for confirmation**. Then push to `origin` (fork `MaxDMT16/dev-digest`) and run `gh pr create --repo MaxDMT16/dev-digest --base main` — NEVER target `upstream`/the main repo. The description is in English: what changed, link to spec and plan, roles of every agent used, review iterations, self-review waivers (if any), known follow-ups, and end with the PR attribution line from the system reminder.
 
 ## Step 6 — Final report to the user
-A short table: step → result, iterations used in Steps 2 and 3, open minor findings, anything skipped (`test-writer` unless `--with-tests`), PR URL.
+A short table: step → result, iterations used in Steps 2 and 3, open minor findings, anything skipped (`test-writer` unless `--with-tests`), PR URL. End by telling the user to run `/agents-retro` (manual-only) after the merge: it records the run in `docs/retros/ledger.md`.
 
 ## Guardrails
 - Never read or echo `.env*`; never touch lock files, `.claude/skills/*`, `skills-lock.json`; never run `docker compose down -v`.

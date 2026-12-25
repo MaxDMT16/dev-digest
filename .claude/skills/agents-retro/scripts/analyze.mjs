@@ -47,12 +47,13 @@ export function scanFile(file) {
   const byModel = {};
   const spawns = []; // {toolUseId, subagentType, description, model}
   const resultByToolUse = {}; // toolUseId -> {agentId, totalTokens, totalDurationMs, totalToolUseCount, status}
-  let tools = 0, first = null, last = null, prev = null, activeMs = 0, costState = null;
+  const times = [];
+  let tools = 0, costState = null;
   for (const o of jsonlRows(file)) {
     if (o.type === 'cost-state') costState = o;
     if (o.timestamp) {
       const t = Date.parse(o.timestamp);
-      if (!Number.isNaN(t)) { if (prev !== null && t >= prev && t - prev <= T.idleGapMs) activeMs += t - prev; prev = t; first = first === null ? t : Math.min(first, t); last = last === null ? t : Math.max(last, t); }
+      if (!Number.isNaN(t)) times.push(t);
     }
     if (o.type === 'assistant' && o.message) {
       const m = o.message;
@@ -86,7 +87,15 @@ export function scanFile(file) {
       }
     }
   }
-  return { byModel, spawns, resultByToolUse, tools, first, last, activeMs, costState };
+  // Rows are not always in time order: sort first, then split into active intervals at idle gaps.
+  times.sort((a, b) => a - b);
+  const intervals = [];
+  for (const t of times) {
+    const cur = intervals.at(-1);
+    if (cur && t - cur[1] <= T.idleGapMs) cur[1] = t; else intervals.push([t, t]);
+  }
+  const activeMs = intervals.reduce((sum, [a, b]) => sum + b - a, 0);
+  return { byModel, spawns, resultByToolUse, tools, first: times[0] ?? null, last: times.at(-1) ?? null, activeMs, intervals, messageIds: seen, costState };
 }
 
 function sumUsage(byModel) {
@@ -116,9 +125,11 @@ export function resolveSession(arg, projectDir) {
     return { id: path.basename(abs, '.jsonl'), file: abs, dir: path.join(path.dirname(abs), path.basename(abs, '.jsonl')), fallback: false };
   }
   if (arg) {
-    const file = path.join(projectDir, `${arg}.jsonl`);
-    if (!fs.existsSync(file)) throw new Error(`session not found: ${file}`);
-    return { id: arg, file, dir: path.join(projectDir, arg), fallback: false };
+    // Every worktree has its own project dir, so look in the siblings too.
+    const root = path.dirname(projectDir);
+    const dir = [projectDir, ...fs.readdirSync(root).map((d) => path.join(root, d))].find((d) => fs.existsSync(path.join(d, `${arg}.jsonl`)));
+    if (!dir) throw new Error(`session not found: ${arg} (looked in ${root}/*)`);
+    return { id: arg, file: path.join(dir, `${arg}.jsonl`), dir: path.join(dir, arg), fallback: false };
   }
   const files = fs.readdirSync(projectDir).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f, t: fs.statSync(path.join(projectDir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
   if (!files.length) throw new Error(`no sessions in ${projectDir}`);
@@ -275,7 +286,7 @@ export function buildSignals(agents, subTotal) {
   return s;
 }
 
-const fmtTok = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+export const fmtTok = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 const fmtDur = (ms) => { if (ms == null) return '?'; const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
 const fmtUSD = (c) => (c == null ? 'n/a' : `$${c.toFixed(2)}`);
 const shortModel = (m) => (m ? m.replace(/^claude-/, '') : '?');

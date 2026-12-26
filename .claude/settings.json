@@ -23,5 +23,19 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "sdd-engineering@dev-digest-ai-marketplace-md": true,
+    "engineering-paved-path@dev-digest-ai-marketplace-md": true,
+    "research-tools@dev-digest-ai-marketplace-md": true,
+    "architecture-review@dev-digest-ai-marketplace-md": true
+  },
+  "extraKnownMarketplaces": {
+    "dev-digest-ai-marketplace-md": {
+      "source": {
+        "source": "github",
+        "repo": "MaxDMT16/dev-digest-ai-marketplace-md"
+      }
+    }
   }
 }
